@@ -518,7 +518,7 @@ wrap('startNewGame',o=>{const h=hist;hist={};o();if(view!=='game')hist=h});
 function adjust(i,d){teams[i].score=Math.max(0,teams[i].score+d);renderScorebar();saveNow()}
 renderScorebar=()=>{const top=Math.max(...teams.map(t=>t.score));$('scorebar').innerHTML=$('winnerScorebar').innerHTML=teams.map((t,i)=>`<div class="score"><strong>${top>0&&t.score===top?'👑 ':''}${esc(t.name)}</strong><div class="fix"><button onclick="adjust(${i},-1)">−</button><button onclick="adjust(${i},1)">+</button></div><span data-i="${i}">${pt(shownScores[i])}</span></div>`).join('');
  const from=[...shownScores],t0=performance.now();const step=n=>{const k=Math.max(0,Math.min(1,(n-t0)/700));teams.forEach((t,i)=>{shownScores[i]=k<1?from[i]+(t.score-from[i])*k:t.score;document.querySelectorAll(`[data-i="${i}"].score span,.score span[data-i="${i}"]`).forEach(e=>e.textContent=pt(k<1?Math.round(shownScores[i]):t.score))});if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
-function intro(then){const i=ROUND_INFO[keyNow()],d=document.createElement('div');d.id='intro';d.innerHTML=`<p>Runde ${roundIndex+1} von 5</p><h1>${i.title}</h1><p>${['Alle Teams antworten. Richtig gibt 1 Punkt.','30 Sekunden schätzen. Am nächsten dran gibt 4 Punkte, dann 3, 2, 1.','Je früher erkannt, desto mehr Punkte: 5 bis 1.','Bringt alles in die richtige Reihenfolge. Jede richtige Position gibt 1 Punkt.','Setzt Punkte in den Jackpot. Wer richtig antwortet, teilt ihn sich.'][roundIndex]}</p><button>Los geht's</button>`;d.querySelector('button').onclick=()=>{d.remove();then&&then()};document.body.append(d)}
+function intro(then){const i=ROUND_INFO[keyNow()],d=document.createElement('div');d.id='intro';d.innerHTML=`<p>Runde ${roundIndex+1} von 5</p><h1>${i.title}</h1><p>${['Alle Teams antworten. Richtig gibt 1 Punkt.','30 Sekunden schätzen. Am nächsten dran gibt 4 Punkte, dann 3, 2, 1.','Je früher erkannt, desto mehr Punkte: 5 bis 1.','Bringt alles in die richtige Reihenfolge. Jede richtige Position gibt 1 Punkt.','Setzt mindestens 1 Punkt, gern auch alles. Wer richtig antwortet, teilt sich den Jackpot.'][roundIndex]}</p><button>Los geht's</button>`;d.querySelector('button').onclick=()=>{d.remove();then&&then()};document.body.append(d)}
 function leave(){stopTimer();if(currentQuestion)hist[currentQuestion.id]=JSON.parse(JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,eval(k)]))))}
 function enter(){currentQuestion=currentList()[questionIndex];const s=hist[currentQuestion.id];if(s){const c=JSON.parse(JSON.stringify(s));for(const k of KEYS)eval(k+'=c[k]')}else resetRuntime();renderGame();saveNow();const go=()=>{if(keyNow()==='r2')startTimer()};if(!s&&questionIndex===0)intro(go);else go()}
 nextQuestion=()=>{leave();if(++questionIndex>=currentList().length){if(roundIndex>=4){questionIndex--;return finishShow()}roundIndex++;questionIndex=0}enter()};
@@ -545,13 +545,12 @@ renderEditor();
 </style>
 <script>
 ROUND_INFO.r5={title:'ALLES ODER NICHTS',tag:'JACKPOT-RUNDE',hint:'Frage 1 bis 3 werden schwerer. Eine vierte Aufgabe dient als Stechfrage.',points:'Richtige Teams teilen den Jackpot'};
-const R5P=[[.1,.25],[.2,.5],[.5,1]];
-const r5New=pot=>({phase:'bet',bets:['','','',''],answers:['','','',''],conf:[false,false,false,false],ok:[false,false,false,false],gain:[0,0,0,0],pre:[0,0,0,0],tied:[],pot});
+const r5New=pot=>({phase:'bet',bets:['','','',''],answers:['','','',''],cur:0,conf:[false,false,false,false],ok:[false,false,false,false],gain:[0,0,0,0],pre:[0,0,0,0],tied:[],pot});
 let r5=r5New(0);KEYS.push('r5');
 wrap('resetRuntime',o=>{o();r5=r5New(roundIndex===4?r5.pot:0)});
 wrap('snapshot',o=>({...o(),r5}));
 wrap('applySaved',(o,d)=>{o(d);if(d){r5=d.r5||r5New(0);questionBank.r5=questionBank.r5||[]}});
-function r5Range(i){const s=teams[i].score,[a,b]=R5P[questionIndex]||R5P[2];if(s<1)return[0,0];const lo=Math.ceil(s*a-1e-9),hi=Math.floor(s*b+1e-9);return hi<lo?[0,0]:[lo,hi]}
+function r5Range(i){const max=Math.floor(teams[i].score+1e-9);return max<1?[0,0]:[1,max]}
 function r5Valid(i){const[lo,hi]=r5Range(i),v=String(r5.bets[i]).trim(),n=Number(v);return hi===0||v!==''&&Number.isInteger(n)&&n>=lo&&n<=hi}
 function r5Confirm(i){if(r5.phase!=='bet')return;if(!r5Valid(i))return showToast(teams[i].name+': ganze Zahl von '+r5Range(i).join(' bis ')+' eingeben.');r5.conf[i]=true;renderGame();saveNow()}
 function r5Reveal(){if(r5.phase!=='bet')return;if(!teams.every((t,i)=>r5Range(i)[1]===0||r5.conf[i]&&r5Valid(i)))return showToast('Noch nicht alle Einsätze bestätigt.');
@@ -559,23 +558,28 @@ function r5Reveal(){if(r5.phase!=='bet')return;if(!teams.every((t,i)=>r5Range(i)
 function r5Ask(){if(r5.phase!=='open')return;r5.phase='frage';timerLeft=30;startTimer();saveNow()}
 function r5Eval(){if(r5.phase!=='frage')return;stopTimer();r5.phase='mark';renderGame();saveNow()}
 function r5Share(list){if(r5.phase==='done'&&r5.gain.some(Boolean))return;if(!list.length||r5.pot<=0)return;r5.gain=[0,0,0,0];const order=[...list].sort((a,b)=>a-b),base=Math.floor(r5.pot/order.length),rest=r5.pot-base*order.length;for(let k=0;k<order.length;k++){const i=order[k],g=base+(k<rest?1:0);r5.gain[i]=g;teams[i].score+=g}r5.pot=0;fireworks();[523,659,784,1047].forEach((f,k)=>setTimeout(()=>beep(f,.3),k*150))}
-function r5Pay(){if(r5.phase!=='mark')return;const win=[0,1,2,3].filter(i=>r5.ok[i]);r5.phase='done';
+function r5Pick(i){r5.cur=i;renderGame();saveSoon()}
+function r5Answer(letter){const i=r5.cur||0;r5.answers[i]=letter;const next=[0,1,2,3].find(k=>!r5.answers[k]);r5.cur=next===undefined?i:next;renderGame();saveSoon()}
+function r5Pay(){if(r5.phase!=='frage'&&r5.phase!=='mark')return;stopTimer();const right=r1CorrectLetter();if(right)r5.ok=r5.answers.map(a=>!!a&&r1AnswerLetter(a)===right);const win=[0,1,2,3].filter(i=>r5.ok[i]);r5.phase='done';
  if(win.length)r5Share(win);else if(questionIndex===2&&r5.pot){const top=Math.max(...r5.pre);r5.tied=[0,1,2,3].filter(i=>r5.pre[i]===top);if(r5.tied.length===1)r5Share(r5.tied);else r5.phase='stech'}renderGame();saveNow()}
 function r5Tie(i){if(r5.phase!=='stech'||!r5.tied.includes(i))return;r5.phase='done';r5Share([i]);renderGame();saveNow()}
 function renderR5(){const p=r5.phase,q=currentQuestion,box=$('roundInteraction'),level=['Mittelschwer','Schwer','Sehr schwer'][questionIndex];$('questionActions').innerHTML='';
  $('questionCounter').textContent='Frage '+(questionIndex+1)+' von 3 · '+level;$('timerBox').classList.toggle('hidden',p!=='frage');$('questionAudio').classList.toggle('hidden',p==='bet'||p==='open');
  if(p==='bet'||p==='open'){$('questionText').textContent=p==='bet'?level+': Wie viel setzt ihr?':'Die Einsätze!';$('supportImageHolder').innerHTML=''}
  if(p==='stech'){const t=questionBank.r5[3];$('questionText').textContent=t?.prompt||'Stechfrage: Der Moderator stellt sie mündlich.';$('supportImageHolder').innerHTML=t?pics(imgs(t)):''}
- const opts=r1Options(),right=p==='done'||p==='mark'?r1CorrectLetter():'';
+ const opts=r1Options(),correct=r1CorrectLetter(),asking=p==='frage'||p==='mark';
  let h=`<div class="jackpot"><small>JACKPOT</small>${pt(r5.pot)}</div>`;
- if(opts.length&&p!=='bet'&&p!=='open'&&p!=='stech')h+='<div class="opts">'+opts.map((o,i)=>`<div class="${L(i)===right?'ok':''}">${L(i)} · ${esc(o.replace(/^[A-D][\s.):\-]+/i,''))}</div>`).join('')+'</div>';
+ if((asking||p==='done')&&correct){const labels=opts.length?opts:['Antwort A','Antwort B','Antwort C','Antwort D'];
+  if(asking)h+=`<div class="r1-team-picker">${teams.map((t,i)=>`<button class="r1-team-button ${(r5.cur||0)===i?'active':''} ${r5.answers[i]?'assigned':''}" onclick="r5Pick(${i})">${i+1} · ${esc(t.name)}${r5.answers[i]?' ✓':''}</button>`).join('')}</div>`;
+  h+=`<div class="r1-options">${labels.map((o,n)=>{const l=L(n),badges=p==='done'?r5.answers.map((a,i)=>a===l?`<span class="r1-badge t${i+1}">${i+1}</span>`:'').join(''):'';return `<button class="r1-option ${p==='done'&&l===correct?'correct':''}" ${asking?`onclick="r5Answer('${l}')"`:'disabled'}><strong>${l}</strong> · ${esc(o.replace(/^[A-D][\s.):\-]+/i,''))}${badges?`<span class="r1-badges">${badges}</span>`:''}</button>`}).join('')}</div>`}
+ else if(opts.length&&(asking||p==='done'))h+='<div class="opts">'+opts.map((o,i)=>`<div>${L(i)} · ${esc(o)}</div>`).join('')+'</div>';
  h+=`<div class="team-answer-grid r5 ${p==='open'?'open':''}">`+teams.map((t,i)=>{const[lo,hi]=r5Range(i);let c;
   if(p==='bet')c=!hi?'<div class="bet">0</div>Spielt ohne Einsatz mit':r5.conf[i]?`<div class="bet">🔒</div><button class="secondary" onclick="r5.conf[${i}]=false;r5.bets[${i}]='';renderGame();saveNow()">Ändern</button>`:`<input type="password" inputmode="numeric" autocomplete="off" placeholder="${lo} bis ${hi}" value="${esc(r5.bets[i])}" oninput="r5.bets[${i}]=this.value;saveSoon()" onkeydown="if(event.key==='Enter')r5Confirm(${i})"><button onclick="r5Confirm(${i})">Einsatz bestätigen</button>`;
-  else{c=`<div class="bet">Einsatz ${r5.bets[i]}</div>`;if(p==='mark')c+=`<input class="team-answer" autocomplete="off" placeholder="Antwort des Teams" value="${esc(r5.answers[i]||'')}" oninput="r5.answers[${i}]=this.value;saveSoon()"><button class="${r5.ok[i]?'good':'secondary'}" onclick="r5.ok[${i}]=!r5.ok[${i}];renderGame();saveNow()">${r5.ok[i]?'✓ Richtig':'✗ Falsch'}</button>`;if(p==='done'||p==='stech')c+=`<div class="bet">${r5.gain[i]?'+'+r5.gain[i]:r5.ok[i]?'✓':'✗'}</div>`;if(p==='stech'&&r5.tied.includes(i))c+=`<button onclick="r5Tie(${i})">Gewinnt die Stechfrage</button>`}
+  else{c=`<div class="bet">Einsatz ${r5.bets[i]}</div>`;if(asking&&!correct)c+=`<label class="answer-check"><input type="checkbox" ${r5.ok[i]?'checked':''} onchange="r5.ok[${i}]=this.checked;saveSoon()"> Antwort ist richtig</label>`;if(p==='done'||p==='stech')c+=`<div class="bet">${r5.gain[i]?'+'+r5.gain[i]:r5.ok[i]?'✓':'✗'}</div>`;if(p==='stech'&&r5.tied.includes(i))c+=`<button onclick="r5Tie(${i})">Gewinnt die Stechfrage</button>`}
   return `<div class="team-answer-card"><h4>${esc(t.name)} · ${pt(t.score)}</h4>${c}</div>`}).join('')+'</div>';
  box.innerHTML=h;
  if(p==='bet')addAction('Einsätze aufdecken',r5Reveal);if(p==='open')addAction('Frage zeigen, 30 Sekunden',r5Ask);
- if(p==='frage'){addAction('Antworten auswerten',r5Eval);if(timerLeft>0)addAction(timerHandle?'Timer pausieren':'Timer fortsetzen',toggleTimer,'secondary')}
+ if(p==='frage'){addAction('Jackpot ausschütten',r5Pay);if(timerLeft>0)addAction(timerHandle?'Timer pausieren':'Timer fortsetzen',toggleTimer,'secondary')}
  if(p==='mark')addAction('Jackpot ausschütten',r5Pay);
  if(p==='done'){showSolution('Richtige Antwort: '+q.answer,q.explanation+(r5.pot?'\nNiemand richtig: Der Jackpot bleibt stehen.':''));addAction(questionIndex<2?'Nächste Frage':'Zur Siegerehrung',nextQuestion)}}
 wrap('nextQuestion',o=>{if(roundIndex===4){if(r5.phase!=='done')return showToast('Erst den Jackpot auswerten.');if(questionIndex>=2)return finishShow()}o()});
