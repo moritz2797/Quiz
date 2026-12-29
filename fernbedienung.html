@@ -17,12 +17,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let ch,S,seen=0,old='',draft={};
 const send=p=>ch.send({type:'broadcast',event:'cmd',payload:{k:S&&S.k,qid:S&&S.qid,...p}});
 const b=(label,cmd,cls='')=>`<button class="${cls}" data-c='${esc(JSON.stringify(cmd))}'>${esc(label)}</button>`;
-function field(i,val,ph,mode){const id=S.qid+S.key+(S.phase||'')+i;return `<div class="row"><input data-d="${esc(id)}" inputmode="${mode}" autocapitalize="characters" autocomplete="off" placeholder="${ph}" value="${esc(draft[id]??val)}"><button style="flex:0 0 70px" data-send="${i}" data-from="${esc(id)}">OK</button></div>`}
+function field(i,val,ph,mode){const id=S.qid+S.key+(S.phase||'')+i;return `<div class="row"><input data-i="${i}" data-d="${esc(id)}" inputmode="${mode}" autocapitalize="characters" autocomplete="off" placeholder="${ph}" value="${esc(draft[id]??val)}">${S.key==='r2'?'':`<button style="flex:0 0 70px" data-send="${i}" data-from="${esc(id)}">OK</button>`}</div>${val&&val!=='keine'?'<small>✓ übernommen: '+esc(val)+'</small>':''}`}
+function flush(){document.querySelectorAll('#app input[data-d]').forEach(x=>{if(draft[x.dataset.d]!==undefined)send({t:'set',i:+x.dataset.i,v:draft[x.dataset.d]})})}
 function entry(i){
  const v=S.val[i],k=S.key,set=x=>({t:'set',i,v:x});
  const choice=()=>S.letters?'<div class="row">'+['A','B','C','D'].map(l=>b(l,set(l),v===l?'on':'')).join('')+'</div>':'<div class="row">'+b(v?'✓ richtig':'als richtig markieren',set(!v),v?'on':'')+'</div>';
  if(k==='r3')return S.done?'':'<div class="row">'+b(v?'✓ Punkte vergeben':'Punkte geben',set(true),v?'on':'')+'</div>';
- if(k==='r5'){if(S.phase==='bet')return field(i,v,'Einsatz','numeric')+(v?'<small>✓ bestätigt</small>':'');if(S.phase==='frage'||S.phase==='mark')return choice();if(S.phase==='stech'&&S.tied.includes(i))return '<div class="row">'+b('Gewinnt Stechfrage',set(true))+'</div>';return ''}
+ if(k==='r5'){if(S.phase==='bet')return field(i,v,'Einsatz','numeric');if(S.phase==='frage'||S.phase==='mark')return choice();if(S.phase==='stech'&&S.tied.includes(i))return '<div class="row">'+b('Gewinnt Stechfrage',set(true))+'</div>';return ''}
  if(S.done)return '';
  if(k==='r1')return choice();
  if(k==='r2')return field(i,v,'Schätzung','text');
@@ -31,21 +32,25 @@ function draw(){
  const playing=S.view==='game';
  let h=playing?`<small>Runde ${S.round} · Frage ${S.no}/${S.of} <span id="timer"></span></small><h3>${esc(S.q)}</h3><div class="sol">Lösung: ${esc(S.solution)}</div>`:'<p>Starte das Quiz am Laptop.</p>';
  h+=S.teams.map((t,i)=>`<div class="team" style="--c:${C[i]}"><div class="row" style="align-items:center"><b style="flex:3">${esc(t.n)} · ${t.p}</b>${b('−',{t:'score',i,d:-1})}${b('+',{t:'score',i,d:1})}</div>${playing?entry(i):''}</div>`).join('');
+ if(playing&&S.key==='r2'&&!S.done)h+='<div class="row"><button class="main" data-all>OK für alle</button></div>';
  if(playing)h+=S.buttons.map((l,i)=>'<div class="row">'+b(l,{t:'btn',i},i?'':'main')+'</div>').join('')+'<div class="row">'+b('← Zurück',{t:'prev'})+b('↶ Rückgängig',{t:'undo'})+b('Weiter →',{t:'next'})+'</div>';
  $('app').innerHTML=h+'<div class="row">'+b(S.music?'Musik stoppen':'Musik starten',{t:'music'})+'</div>'}
+$('app').addEventListener('focusout',()=>setTimeout(()=>{const j=JSON.stringify({...S,timer:0});if(j!==old&&!document.activeElement.dataset.d){old=j;draw()}},300));
 $('app').oninput=e=>{if(e.target.dataset.d)draft[e.target.dataset.d]=e.target.value};
 $('app').onclick=e=>{const x=e.target.closest('button');if(!x)return;$('msg').textContent='';
- if(x.dataset.send){const id=x.dataset.from,v=draft[id];if(v!==undefined){send({t:'set',i:+x.dataset.send,v});delete draft[id];old=''}document.activeElement.blur();return}
- const c=JSON.parse(x.dataset.c);if(c.t==='next'&&!confirm('Wirklich zur nächsten Frage springen?'))return;send(c)};
+ if(x.hasAttribute('data-all')){document.activeElement.blur();flush();return}
+ if(x.dataset.send){const id=x.dataset.from,v=draft[id];if(v!==undefined){send({t:'set',i:+x.dataset.send,v})}document.activeElement.blur();return}
+ const c=JSON.parse(x.dataset.c);if(c.t==='undo')draft={};if(c.t==='btn'&&S.key==='r2'&&!S.done)flush();
+ if(c.t==='next'&&!S.isDone&&!confirm('Wirklich zur nächsten Frage springen?'))return;send(c)};
 async function start(){
  const{data:{session}}=await cl.auth.getSession();$('login').hidden=!!session;
  if(!session){$('status').textContent='Bitte anmelden';return}
  await cl.realtime.setAuth(session.access_token);
  ch=cl.channel('quiz',{config:{private:true}});
- ch.on('broadcast',{event:'state'},({payload})=>{S=payload;seen=Date.now();const j=JSON.stringify({...S,timer:0});if(j!==old){old=j;draw()}if($('timer'))$('timer').textContent=S.timer===null?'':'· ⏱ '+S.timer})
+ ch.on('broadcast',{event:'state'},({payload})=>{S=payload;seen=Date.now();const j=JSON.stringify({...S,timer:0});if(j!==old){const f=document.activeElement;if(!(f&&f.dataset.d&&f.dataset.d.startsWith(S.qid+S.key+(S.phase||'')))){old=j;draw()}}if($('timer'))$('timer').textContent=S.timer===null?'':'· ⏱ '+S.timer})
  .on('broadcast',{event:'toast'},({payload})=>$('msg').textContent=payload.m)
  .subscribe(s=>{if(s==='SUBSCRIBED')send({t:'hello'})});
- setInterval(()=>{const live=Date.now()-seen<8000;$('status').textContent=live?'🟢 Verbunden':'🔴 Laptop antwortet nicht';if(!live||S.view!=='game')send({t:'hello'})},4000)}
+ setInterval(()=>{send({t:'ping'});const live=Date.now()-seen<8000;$('status').textContent=live?'🟢 Verbunden':'🔴 Laptop antwortet nicht';if(!live||S.view!=='game')send({t:'hello'})},4000)}
 $('login').onsubmit=async e=>{e.preventDefault();const{error}=await cl.auth.signInWithPassword({email:$('mail').value,password:$('pw').value});if(error)$('status').textContent='Anmeldung fehlgeschlagen';else start()};
 start();
 </script></body></html>

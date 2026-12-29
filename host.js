@@ -2,7 +2,8 @@
 (()=>{
 if(!ONLINE||!window.supabase)return;
 const cl=supabase.createClient(SB,SBKEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'host'}});
-let ch=null,ok=false,last='',entered={},busy=false;
+let ch=null,ok=false,last='',busy=false;
+document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h'&&view==='game'&&!e.target.matches?.('input,textarea')){document.body.classList.toggle('fern');dispatchEvent(new Event('resize'))}});
 const qid=()=>view==='game'&&currentQuestion?currentQuestion.id:'';
 const sig=()=>[view,roundIndex,questionIndex,r1Evaluated,r2Evaluated,r3Stage,r3Finished,r4Evaluated,shown,r5.phase,!!$('intro')].join();
 function base(){const k='r4base_'+qid();if(!shown&&!r4Evaluated&&r4Orders[0])localStorage.setItem(k,JSON.stringify(r4Orders[0]));return JSON.parse(localStorage.getItem(k)||'null')||[...(currentQuestion.items||[]).keys()]}
@@ -16,8 +17,9 @@ function state(){
  if(key==='r1')Object.assign(s,{done:r1Evaluated,val:s.letters?r1Answers:r1Correct});
  if(key==='r2')Object.assign(s,{done:r2Evaluated,val:r2Estimates});
  if(key==='r3')Object.assign(s,{done:r3Finished,val:r3Solved});
- if(key==='r4'){const b=base(),e=entered[s.qid]||[];Object.assign(s,{done:r4Evaluated,open:shown,val:r4Orders.map((o,i)=>o[0]<0?'keine':e[i]?o.map(x=>L(b.indexOf(x))).join(''):'')})}
+ if(key==='r4'){const b=base();Object.assign(s,{done:r4Evaluated,open:shown,val:r4Orders.map((o,i)=>o[0]<0?'keine':r4Entered[i]?o.map(x=>L(b.indexOf(x))).join(''):'')})}
  if(key==='r5')Object.assign(s,{phase:r5.phase,tied:r5.tied,val:r5.phase==='bet'?r5.conf.map((c,i)=>c?r5.bets[i]:''):s.letters?r5.answers:r5.ok});
+ s.isDone=key==='r5'?r5.phase==='done':key==='r3'?r3Finished||r3Solved.some(Boolean):!!s.done;
  return s}
 function send(force){if(!ok)return;const s=state(),j=JSON.stringify(s);if(!force&&j===last)return;last=j;ch.send({type:'broadcast',event:'state',payload:s})}
 function set(i,v){
@@ -29,13 +31,14 @@ function set(i,v){
   if(v==='keine'){if(r4Orders[i][0]>=0)toggleNoEntry(i)}
   else{const b=base(),a=String(v).toUpperCase().replace(/[^A-Z]/g,'').split('');
    if(a.length!==b.length||new Set(a).size!==b.length||a.some(c=>c.charCodeAt(0)-65>=b.length))return showToast(teams[i].name+': jeden Buchstaben genau einmal.');
-   r4Orders[i]=a.map(c=>b[c.charCodeAt(0)-65]);(entered[qid()]=entered[qid()]||[])[i]=true;renderGame()}}
+   r4Orders[i]=a.map(c=>b[c.charCodeAt(0)-65]);r4Entered[i]=true;renderGame()}}
  if(key==='r5'){
   if(r5.phase==='bet'){r5.conf[i]=false;r5.bets[i]=String(v);r5Confirm(i)}
   else if(r5.phase==='stech')r5Tie(i);
   else if(r5.phase==='frage'||r5.phase==='mark'){if(r1CorrectLetter()){r5.cur=i;r5Answer(v)}else{r5.ok[i]=!!v;renderGame()}}}
  saveSoon()}
 function run(c){
+ if(!document.body.dataset.phone){document.body.dataset.phone=1;document.body.classList.add('fern');dispatchEvent(new Event('resize'))}
  if(c.t==='hello')return send(true);
  if(c.t==='music')toggleMusic();
  else if(c.t==='score')adjust(c.i,c.d);
