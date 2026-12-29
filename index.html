@@ -55,7 +55,32 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
 .editor-card{background:linear-gradient(145deg,#d8ebff12,#fff5)}
 :focus-visible{outline:2px solid #8cecff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
-</style></head>
+</style>
+<style>
+#setupView{max-width:940px;margin:auto;display:flex;flex-direction:column;gap:16px}
+#setupView>.panel{margin:0;padding:22px}
+#setupView .hero{display:grid;grid-template-columns:1.3fr 1fr;gap:28px;align-items:center;text-align:left;padding:34px 28px;border-radius:24px;border:1px solid #ffd36a55;background:radial-gradient(circle at 8% 15%,#ffd36a22,transparent 40%),radial-gradient(circle at 95% 90%,#ff78ae2e,transparent 45%),#131d38}
+#setupView .hero h1{margin:0;font-size:clamp(40px,6.5vw,68px);line-height:1;letter-spacing:-.03em;background:none;color:#fff;filter:none}
+#setupView .hero h1 span{display:block;color:var(--gold)}
+#setupView .hero p{margin:14px 0 0}
+.start{display:flex;flex-direction:column;gap:10px}.start .go{font-size:22px;padding:18px}.start .save-state:empty{display:none}
+#setupView .section-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#setupView .section-title small{font-size:13px;font-weight:500;color:var(--muted)}
+.step{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gold);color:#171321;font-size:16px;font-weight:900}
+.rounds{display:flex;flex-direction:column;gap:10px}
+.round-row{--rc:#5de1e6;display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:14px 16px;background:#ffffff0a;color:var(--text);border:1px solid #d7e8ff26;border-left:6px solid var(--rc);box-shadow:none}
+.round-row:nth-child(2){--rc:#ff78ae}.round-row:nth-child(3){--rc:#8ee36b}.round-row:nth-child(4){--rc:#b69cff}
+.rnum{font-size:30px;font-weight:900;color:var(--rc);width:24px}
+.rtext{flex:1;min-width:0;display:flex;flex-direction:column}.rtext b{font-size:18px}.rtext small,.rtext em{font-size:13px;font-weight:500;color:var(--muted);font-style:normal}.rtext em{color:var(--rc)}
+.rcount{text-align:center}.rcount b{display:block;font-size:26px}.rcount small{font-size:11px;color:var(--muted)}
+.data summary{cursor:pointer;font-weight:800;color:var(--muted)}
+@media(max-width:650px){#setupView .hero{grid-template-columns:1fr;padding:24px 18px}}
+</style><style>
+.pages{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pages button{background:#ffffff0d;color:var(--text);box-shadow:none}.pages button.on{background:var(--gold);color:#171321}
+.page{display:flex;flex-direction:column;gap:16px}.page>.panel{margin:0}.db-round{color:var(--gold);margin:18px 0 8px}#dbList .track{margin-bottom:8px}
+@media(max-width:650px){.pages{grid-template-columns:1fr 1fr}}
+</style>
+</head>
 <body>
 <div class="wrap">
   <header class="top">
@@ -64,24 +89,25 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
   </header>
 
   <section id="setupView">
-    <div class="hero"><div class="eyebrow">VIER TEAMS · VIER RUNDEN · EIN SIEGER</div><h1>DIE SILVESTER<br>SHOW 2026</h1><p>Deine Fragen. Deine Bilder. Eure Quizshow.</p></div>
-    <div class="panel">
-      <h2 class="section-title">🎤 1. Teams einrichten</h2>
-      <p class="muted">Es spielen genau vier Teams. Gib ihnen hier ihre Namen.</p>
-      <div class="team-grid" id="teamSetup"></div>
-      <div class="actions"><button class="secondary" onclick="downloadBackup()">Daten sichern</button><button class="secondary" onclick="exportQ()">Nur Fragen sichern</button><label class="file-button">Nur Fragen laden<input type="file" accept="application/json" onchange="importQ(event)"></label><label class="file-button">Daten laden<input type="file" accept="application/json" onchange="importBackup(event)"></label><button class="danger" onclick="resetAll()">Alles zurücksetzen</button></div>
-    </div>
-    <div class="panel" style="margin-top:16px">
-      <h2 class="section-title">🎯 2. Fragen anlegen</h2>
-      <div class="round-overview">
-        <div class="round-card"><h3>1. Das klassische Quiz</h3><p>Die Teams antworten laut. Du markierst alle Teams mit richtiger Antwort.</p><div class="pts">1 PUNKT PRO RICHTIGEM TEAM</div><button class="small" onclick="openRound('r1')">Fragen anlegen (<span id="count-r1">0</span>)</button></div>
-        <div class="round-card"><h3>2. Schätzen ist Wissen</h3><p>Alle Teams schätzen eine Zahl. Ein Countdown von 30 Sekunden läuft automatisch.</p><div class="pts">4 / 3 / 2 / 1 PUNKTE</div><button class="small" onclick="openRound('r2')">Fragen anlegen (<span id="count-r2">0</span>)</button></div>
-        <div class="round-card"><h3>3. Das Pixel-Rätsel</h3><p>Du deckst das Bild schrittweise auf und vergibst Punkte an die Teams, die es erraten.</p><div class="pts">5 BIS 1 PUNKT JE AUFDECKUNGSSTUFE</div><button class="small" onclick="openRound('r3')">Fragen anlegen (<span id="count-r3">0</span>)</button></div>
-        <div class="round-card"><h3>4. Die richtige Reihenfolge</h3><p>Jedes Team sortiert Ereignisse per Drag-and-drop in die richtige Reihenfolge.</p><div class="pts">1 PUNKT PRO RICHTIGER POSITION</div><button class="small" onclick="openRound('r4')">Fragen anlegen (<span id="count-r4">0</span>)</button></div>
+    <nav class="pages" aria-label="Bereiche"><button data-go="home" onclick="showPage('home')">🏠 Start</button><button data-go="add" onclick="showPage('add')">➕ Fragen hinzufügen</button><button data-go="db" onclick="showPage('db')">🗂️ Gespeicherte Fragen</button><button data-go="set" onclick="showPage('set')">⚙️ Einstellungen</button></nav>
+    <div class="page" data-page="home">
+    <div class="hero">
+      <div><h1>Silvester-<br>Quizshow <span>2026</span></h1><p>Vier Teams, vier Runden, ein Sieger.</p></div>
+      <div class="start">
+        <button class="go" onclick="startNewGame()">▶ Neues Quiz starten</button>
+        <button class="secondary hidden" id="resumeBtn" onclick="resumeGame()">↩ Spiel fortsetzen</button>
       </div>
     </div>
-    <section class="panel hidden" id="editorPanel" style="margin-top:16px">
-      <div class="editor-head"><div><h2 class="section-title" style="margin-bottom:4px">📝 Fragen-Editor</h2><p class="save-state" role="status"></p></div><button class="secondary small" onclick="toggleEditor(false)">Editor schließen</button></div>
+      <div class="rounds">
+        <button class="round-row" onclick="openRound('r1')"><span class="rnum">1</span><span class="rtext"><b>Das klassische Quiz</b><small>Wissensfragen für alle</small><em>1 Punkt je richtigem Team</em></span><span class="rcount"><b id="count-r1">0</b><small>Fragen</small></span></button>
+        <button class="round-row" onclick="openRound('r2')"><span class="rnum">2</span><span class="rtext"><b>Schätzen ist Wissen</b><small>30 Sekunden Countdown</small><em>4, 3, 2 und 1 Punkt</em></span><span class="rcount"><b id="count-r2">0</b><small>Fragen</small></span></button>
+        <button class="round-row" onclick="openRound('r3')"><span class="rnum">3</span><span class="rtext"><b>Das Pixel-Rätsel</b><small>Bild schrittweise aufdecken</small><em>5 bis 1 Punkt</em></span><span class="rcount"><b id="count-r3">0</b><small>Fragen</small></span></button>
+        <button class="round-row" onclick="openRound('r4')"><span class="rnum">4</span><span class="rtext"><b>Die richtige Reihenfolge</b><small>Ereignisse sortieren</small><em>1 Punkt je richtiger Position</em></span><span class="rcount"><b id="count-r4">0</b><small>Fragen</small></span></button>
+      </div>
+    </div>
+    <div class="page" data-page="add">
+    <section class="panel" id="editorPanel">
+      <div class="editor-head"><div><h2 class="section-title" style="margin-bottom:4px">📝 Fragen-Editor</h2><p class="save-state" role="status"></p></div></div>
       <div class="tabs" id="editorTabs">
         <button class="tab active" data-key="r1" onclick="switchEditorTab('r1')">1 · Quiz</button>
         <button class="tab" data-key="r2" onclick="switchEditorTab('r2')">2 · Schätzen</button>
@@ -92,19 +118,27 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
       <div id="questionList"></div>
       <div class="actions"><button onclick="addQuestion()">＋ Frage für diese Runde hinzufügen</button></div>
     </section>
-    <div class="panel" id="musicPanel" style="margin-top:16px">
-      <h2 class="section-title">🎵 3. Hintergrundmusik</h2>
+    <button id="saveQuizBtn" class="good" onclick="saveQuiz()">💾 Quiz in Datenbank speichern</button>
+    <p id="saveQuizResult" class="save-state" role="status"></p>
+    </div>
+    <div class="page" data-page="db"><div class="panel"><div class="editor-head"><h2 class="section-title">Fragen aus der Datenbank</h2><button class="secondary small" onclick="loadDb()">↻ Neu laden</button></div><div id="dbList"></div></div></div>
+    <div class="page" data-page="set">
+    <div class="panel">
+      <h2 class="section-title">Teams</h2>
+      <div class="team-grid" id="teamSetup"></div>
+    </div>
+    <div class="panel" id="musicPanel">
+      <h2 class="section-title">Musik <small>optional</small></h2>
       <div class="drop"><label class="file-button">MP3-Dateien auswählen<input type="file" multiple accept="audio/*,.mp3" onchange="pickMusic(event)"></label><span class="muted">oder hierher ziehen. Die Titel laufen nacheinander.</span></div>
       <ol class="tracks" id="tracks"></ol>
       <div class="field"><label for="ytLink">Oder YouTube-Link (ersetzt die MP3s, solange er hier steht)</label><input id="ytLink" placeholder="https://www.youtube.com/watch?v=..." onchange="setLink(this.value)"></div>
       <p class="save-state" role="status"></p>
     </div>
-    <div class="panel" style="margin-top:16px">
-      <h2 class="section-title">🚀 Bereit?</h2>
-      <p class="muted">Lege zuerst Fragen für alle vier Runden an. Bei jeder Frage kannst du Bilder und eine MP3 ablegen. Für Runde 3 ist ein Bild Pflicht.</p>
-      <div class="actions"><button onclick="startNewGame()">Show starten</button><button id="saveQuizBtn" class="good" onclick="saveQuiz()">💾 Quiz in Datenbank speichern</button><button class="secondary hidden" id="resumeBtn" onclick="resumeGame()">↩ Gespeichertes Spiel fortsetzen</button></div>
-      <p class="muted" style="font-size:12px;margin-bottom:0">Tipp: Verbinde den Laptop mit dem Fernseher und starte die Show im Vollbildmodus. Bilder und MP3s werden beim Öffnen auf das Gerät geladen, auf dem die Show läuft.</p>
-      <p id="saveQuizResult" class="save-state" role="status" style="margin-top:10px"></p>
+    <div class="panel">
+      <h2 class="section-title">Daten</h2>
+      <div class="actions"><button class="secondary" onclick="downloadBackup()">Alles sichern</button><label class="file-button">Alles laden<input type="file" accept="application/json" onchange="importBackup(event)"></label><button class="secondary" onclick="exportQ()">Nur Fragen sichern</button><label class="file-button">Nur Fragen laden<input type="file" accept="application/json" onchange="importQ(event)"></label></div>
+      <div class="actions"><button class="danger" onclick="resetAll()">Alles zurücksetzen</button></div>
+    </div>
     </div>
   </section>
 
@@ -186,7 +220,7 @@ function applySaved(data){if(!data)return;teams=Array.isArray(data.teams)&&data.
 function renderTeamSetup(){ $('teamSetup').innerHTML=teams.map((t,i)=>`<div class="team-setup"><label for="teamName${i}">TEAM ${i+1}</label><input id="teamName${i}" class="team-name" maxlength="30" value="${esc(t.name)}" oninput="changeTeamName(${i},this.value)"></div>`).join('') }
 function changeTeamName(i,value){teams[i].name=value.trim()||'Team '+(i+1);renderScorebar();saveSoon()}
 function switchEditorTab(key){editorTab=key;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.key===key));renderEditor()}
-function toggleEditor(force){const open=typeof force==='boolean'?force:$('editorPanel').classList.contains('hidden');$('editorPanel').classList.toggle('hidden',!open);if(open){renderEditor();$('editorPanel').scrollIntoView({behavior:'smooth',block:'start'})}}
+function toggleEditor(open){if(open!==false){showPage('add');renderEditor()}}
 function openRound(key){switchEditorTab(key);toggleEditor(true)}
 function renderEditor(){for(const k of ROUND_KEYS)$('count-'+k).textContent=questionList(k).length;const info=ROUND_INFO[editorTab];$('editorHint').textContent=info.hint+' Wertung: '+info.points+'.';const list=questionList(editorTab);if(!list.length){$('questionList').innerHTML='<div class="editor-empty">Für diese Runde gibt es noch keine Fragen. Klicke auf „Frage für diese Runde hinzufügen“.</div>';return}
  $('questionList').innerHTML=list.map((q,i)=>{
@@ -227,15 +261,15 @@ function addAction(label,fn,cls=''){const b=document.createElement('button');b.t
 function cards(vals,name,done,marks){return `<div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4>${done(i)?`<div class="muted">${done(i)}</div>`:`<input class="team-answer ${shown?'':'secret'}" autocomplete="off" ${shown?'disabled':''} value="${esc(vals[i])}" oninput="${name}[${i}]=this.value;saveSoon()">${marks?`<label class="answer-check"><input type="checkbox" ${marks.v[i]?'checked':''} ${marks.off?'disabled':''} onchange="${marks.n}[${i}]=this.checked;saveSoon()"> Antwort ist richtig</label>`:''}`}</div>`).join('')}</div>`}
 function uncover(){shown=true;renderGame();saveNow()}
 function r1Options(){return String(currentQuestion?.options||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4)}
-function r1AnswerLetter(answer){const v=String(answer||'').trim(),m=v.match(/^([A-D])(?:[\s.):\-]|$)/i);if(m)return m[1].toUpperCase();const options=r1Options(),i=options.findIndex(x=>x.trim().toLowerCase()===v.toLowerCase()||x.replace(/^[A-D][\s.):\-]+/i,'').trim().toLowerCase()===v.toLowerCase());return i>=0?L(i):''}
+function r1AnswerLetter(answer){const v=String(answer||'').trim().toLowerCase(),clean=x=>x.replace(/^[A-D]\)\s*/i,'').trim().toLowerCase(),i=r1Options().findIndex(x=>x.toLowerCase()===v||clean(x)===v);if(i>=0)return L(i);const m=v.match(/^([a-d])(?:\)|$)/);return m?m[1].toUpperCase():''}
 function r1CorrectLetter(){const options=r1Options(),sol=String(currentQuestion.answer||'').trim();if(!options.length)return /^[A-D]$/i.test(sol)?sol.toUpperCase():'';const l=r1AnswerLetter(sol);return l&&l.charCodeAt(0)-65<options.length?l:''}
 function selectR1Team(i){if(r1Evaluated)return;r1TeamCursor=i;renderR1();saveSoon()}
 function assignR1Answer(i,letter){if(r1Evaluated)return;r1Answers[i]=letter;r1TeamCursor=0;while(r1TeamCursor<4&&r1Answers[r1TeamCursor])r1TeamCursor++;if(r1TeamCursor>=4)r1TeamCursor=i;renderR1();saveSoon()}
 function renderR1(){const options=r1Options(),correct=r1CorrectLetter();$('questionActions').innerHTML='';
  const next=()=>{if(r1Evaluated){showSolution(`Richtige Antwort: ${currentQuestion.answer}`,currentQuestion.explanation);addAction('Nächste Frage',nextQuestion)}else addAction('Punkte vergeben',evaluateR1)};
- if(!correct){$('roundInteraction').innerHTML=(options.length?`<div class="opts">${options.map((o,i)=>`<div>${L(i)} · ${esc(o.replace(/^[A-D][\s.):\-]+/i,''))}</div>`).join('')}</div>`:'')+`<div class="hint">Hake jedes Team an, das richtig geantwortet hat.</div><div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4><label class="answer-check"><input type="checkbox" ${r1Correct[i]?'checked':''} ${r1Evaluated?'disabled':''} onchange="r1Correct[${i}]=this.checked;saveSoon()"> Antwort ist richtig</label></div>`).join('')}</div>`;return next()}
+ if(!correct){$('roundInteraction').innerHTML=(options.length?`<div class="opts">${options.map((o,i)=>`<div>${L(i)} · ${esc(o.replace(/^[A-D]\)\s*/i,''))}</div>`).join('')}</div>`:'')+`<div class="hint">Hake jedes Team an, das richtig geantwortet hat.</div><div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4><label class="answer-check"><input type="checkbox" ${r1Correct[i]?'checked':''} ${r1Evaluated?'disabled':''} onchange="r1Correct[${i}]=this.checked;saveSoon()"> Antwort ist richtig</label></div>`).join('')}</div>`;return next()}
  const labels=options.length?options:['Antwort A','Antwort B','Antwort C','Antwort D'];
- $('roundInteraction').innerHTML=`<div class="hint">${r1Evaluated?'Auswertung der Antworten':'Team wählen, dann seine Antwort anklicken. Wer was gewählt hat, erscheint erst bei der Auswertung.'}</div><div class="r1-team-picker">${teams.map((t,i)=>`<button class="r1-team-button ${r1TeamCursor===i&&!r1Evaluated?'active':''} ${r1Answers[i]?'assigned':''}" ${r1Evaluated?'disabled':''} onclick="selectR1Team(${i})">${i+1} · ${esc(t.name)}${r1Answers[i]?' ✓':''}</button>`).join('')}</div><div class="r1-options">${labels.map((text,i)=>{const letter=L(i),badges=r1Evaluated?r1Answers.map((a,team)=>r1AnswerLetter(a)===letter?`<span class="r1-badge">${team+1}</span>`:'').join(''):'';return `<button class="r1-option ${r1Evaluated&&letter===correct?'correct':''}" ${r1Evaluated?'disabled':''} onclick="assignR1Answer(r1TeamCursor,'${letter}')"><strong>${letter}</strong> · ${esc(text.replace(/^[A-D][\s.):\-]+/i,''))}${badges?`<span class="r1-badges">${badges}</span>`:''}</button>`}).join('')}</div>`;
+ $('roundInteraction').innerHTML=`<div class="hint">${r1Evaluated?'Auswertung der Antworten':'Team wählen, dann seine Antwort anklicken. Wer was gewählt hat, erscheint erst bei der Auswertung.'}</div><div class="r1-team-picker">${teams.map((t,i)=>`<button class="r1-team-button ${r1TeamCursor===i&&!r1Evaluated?'active':''} ${r1Answers[i]?'assigned':''}" ${r1Evaluated?'disabled':''} onclick="selectR1Team(${i})">${i+1} · ${esc(t.name)}${r1Answers[i]?' ✓':''}</button>`).join('')}</div><div class="r1-options">${labels.map((text,i)=>{const letter=L(i),badges=r1Evaluated?r1Answers.map((a,team)=>r1AnswerLetter(a)===letter?`<span class="r1-badge">${team+1}</span>`:'').join(''):'';return `<button class="r1-option ${r1Evaluated&&letter===correct?'correct':''}" ${r1Evaluated?'disabled':''} onclick="assignR1Answer(r1TeamCursor,'${letter}')"><strong>${letter}</strong> · ${esc(text.replace(/^[A-D]\)\s*/i,''))}${badges?`<span class="r1-badges">${badges}</span>`:''}</button>`}).join('')}</div>`;
  next()}
 function evaluateR1(){if(r1Evaluated)return;const correct=r1CorrectLetter();if(correct)r1Correct=r1Answers.map(a=>!!a&&r1AnswerLetter(a)===correct);r1Correct.forEach((yes,i)=>{if(yes)teams[i].score+=1});r1Evaluated=true;renderGame();beep(820,.14);saveNow()}
 function renderR2(){$('questionActions').innerHTML='';shown=r2Evaluated;const u=currentQuestion.unit?' '+currentQuestion.unit:'';$('roundInteraction').innerHTML=`<div class="hint">30 Sekunden zum Schätzen. Eintragen kannst du auch danach noch. Die Werte bleiben bis zur Auswertung verdeckt.</div>`+cards(r2Estimates,'r2Estimates',()=>'');
@@ -245,7 +279,7 @@ function stopTimer(){if(timerHandle){clearInterval(timerHandle);timerHandle=null
 function toggleTimer(){if(timerHandle){stopTimer();showToast('Countdown pausiert.')}else startTimer();renderR2();saveSoon()}
 function updateTimerDisplay(){$('timerDisplay').textContent=timerLeft;$('timerDisplay').classList.toggle('urgent',timerLeft<=5&&timerLeft>0)}
 function evaluateR2(){if(r2Evaluated)return;const bad=r2Estimates.findIndex(v=>String(v).trim()&&!Number.isFinite(guess(v)));if(bad>=0)return showToast(teams[bad].name+': Bitte nur die Zahl eintragen.');stopTimer();const entries=r2Estimates.map((v,i)=>({i,value:guess(v),error:Math.abs(guess(v)-Number(currentQuestion.answerValue))})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.error-b.error);const rankPoints=[4,3,2,1];let pos=0;while(pos<entries.length){let end=pos+1;while(end<entries.length&&Math.abs(entries[end].error-entries[pos].error)<1e-9)end++;const pool=rankPoints.slice(pos,Math.min(end,4));const points=pool.length?pool.reduce((a,b)=>a+b,0)/ (end-pos):0;for(let j=pos;j<end;j++)teams[entries[j].i].score+=points;pos=end}r2Evaluated=true;renderGame();beep(800,.14);saveNow()}
-function renderEstimateResults(){const rows=r2Estimates.map((v,i)=>({team:teams[i].name,value:guess(v),error:Math.abs(guess(v)-Number(currentQuestion.answerValue))})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.error-b.error);return `<div class="reveal"><h3>Auswertung der Schätzungen</h3><ol class="result-list">${rows.map((r,i)=>`<li>${esc(r.team)}: ${fmt(r.value)}${currentQuestion.unit?' '+esc(currentQuestion.unit):''} · Abstand ${fmt(r.error)}</li>`).join('')}${rows.length?'':'<li>Keine gültigen Schätzungen abgegeben.</li>'}</ol><p>Die Punkte für gleiche Abstände wurden geteilt.</p></div>`}
+function renderEstimateResults(){const rows=r2Estimates.map((v,i)=>({team:teams[i].name,value:guess(v),error:Math.abs(guess(v)-Number(currentQuestion.answerValue))})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.error-b.error);return `<div class="reveal"><h3>Auswertung der Schätzungen</h3><ol class="result-list">${rows.map((r,i)=>`<li>${esc(r.team)}: ${fmt(r.value)}${currentQuestion.unit?' '+esc(currentQuestion.unit):''} · Abstand ${fmt(r.error)}</li>`).join('')}${rows.length?'':'<li>Keine gültigen Schätzungen abgegeben.</li>'}</ol>${rows.some((r,i)=>i&&Math.abs(r.error-rows[i-1].error)<1e-9)?'<p>Die Punkte für gleiche Abstände wurden geteilt.</p>':''}</div>`}
 function renderR3(){const last=r3Stage>=4,points=Math.max(1,5-r3Stage);$('roundInteraction').innerHTML=`<div class="puzzle-wrap"><canvas id="puzzleCanvas" class="puzzle-canvas"></canvas></div><div class="stage-status">BILDSTUFE ${r3Stage+1} VON 5 · ${r3Finished?'LÖSUNG':points+' PUNKTE PRO TEAM'}</div><div class="hint">Teams rufen die Lösung hinein. Vergib die Punkte direkt an jedes Team mit der richtigen Antwort.</div><div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4><button class="answer-team-button ${r3Solved[i]?'awarded':''}" ${r3Solved[i]||r3Finished?'disabled':''} onclick="awardPuzzlePoint(${i})">${r3Solved[i]?'✓ Punkte vergeben':'Punkte vergeben · '+points}</button></div>`).join('')}</div>`;
  drawPuzzle();
  if(r3Finished){showSolution(`Gesucht war: ${currentQuestion.answer}`,currentQuestion.explanation);$('feedback').innerHTML+=pics(imgs(currentQuestion).slice(1));addAction('Nächste Frage',nextQuestion);return}
@@ -276,7 +310,7 @@ function closeFullScoreboard(){if(feedbackBackup!==null){$('feedback').innerHTML
 function finishShow(){stopTimer();gameInProgress=false;view='winner';$('gameView').classList.add('hidden');$('setupView').classList.add('hidden');$('winnerView').classList.remove('hidden');renderScorebar();const sorted=[...teams].sort((a,b)=>b.score-a.score);const tied=sorted.length>1&&Math.abs(sorted[0].score-sorted[1].score)<1e-6;$('winnerName').textContent=tied?'Es gibt einen Gleichstand!':sorted[0].name+' gewinnt!';$('winnerSummary').textContent=pt(sorted[0].score)+' Punkte'+(tied?' · Mehrere Teams teilen sich den Sieg.':'');$('finalRanking').innerHTML=`<table class="score-table" style="max-width:650px;margin:20px auto"><thead><tr><th>Platz</th><th>Team</th><th>Punkte</th></tr></thead><tbody>${sorted.map((t,i)=>`<tr><td>${(r=>r===0?'🏆':r+1+'.')(sorted.findIndex(x=>Math.abs(x.score-t.score)<1e-6))}</td><td>${esc(t.name)}</td><td><strong>${pt(t.score)}</strong></td></tr>`).join('')}</tbody></table>`;saveNow();beep(950,.35)}
 function backToSetupConfirm(){if(!confirm('Zur Einrichtung zurück? Der aktuelle Spielstand wird gespeichert.'))return;stopTimer();view='setup';$('gameView').classList.add('hidden');$('winnerView').classList.add('hidden');$('setupView').classList.remove('hidden');renderTeamSetup();$('resumeBtn').classList.toggle('hidden',!gameInProgress);saveNow()}
 function newShow(){if(!confirm('Eine neue Show starten? Die aktuellen Punkte werden zurückgesetzt.'))return;gameInProgress=false;teams.forEach(t=>t.score=0);roundIndex=0;questionIndex=0;view='setup';$('resumeBtn').classList.add('hidden');$('winnerView').classList.add('hidden');$('setupView').classList.remove('hidden');renderTeamSetup();saveNow()}
-function resetAll(){if(!confirm('Wirklich alle Teamnamen, Fragen, Bilder, MP3s und Spielstände löschen? Fragen und Dateien verschwinden auch online und auf allen anderen Geräten.'))return;stopTimer();gameInProgress=false;teams=[1,2,3,4].map(i=>({name:'Team '+i,score:0}));questionBank={r1:[],r2:[],r3:[],r4:[]};roundIndex=0;questionIndex=0;view='setup';$('editorPanel').classList.add('hidden');$('gameView').classList.add('hidden');$('winnerView').classList.add('hidden');$('setupView').classList.remove('hidden');renderTeamSetup();switchEditorTab('r1');toggleEditor(false);clearMusic();saveNow();showToast('Alles zurückgesetzt.')}
+function resetAll(){if(!confirm('Wirklich alle Teamnamen, Fragen, Bilder, MP3s und Spielstände löschen? Fragen und Dateien verschwinden auch online und auf allen anderen Geräten.'))return;stopTimer();gameInProgress=false;teams=[1,2,3,4].map(i=>({name:'Team '+i,score:0}));questionBank={r1:[],r2:[],r3:[],r4:[]};roundIndex=0;questionIndex=0;view='setup';$('gameView').classList.add('hidden');$('winnerView').classList.add('hidden');$('setupView').classList.remove('hidden');renderTeamSetup();switchEditorTab('r1');toggleEditor(false);clearMusic();saveNow();if(ONLINE)upsert('settings',[{key:'teams',value:JSON.stringify(teams.map(t=>t.name))}]).catch(()=>{});showToast('Alles zurückgesetzt.')}
 function backToGame(){view='game';$('winnerView').classList.add('hidden');$('gameView').classList.remove('hidden');renderGame()}
 async function downloadBackup(){let bank;try{bank=await portableBank()}catch(e){return showToast(e.message)}const blob=new Blob([JSON.stringify({...snapshot(),questionBank:bank})],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='silvester-show-2026-backup.json';a.click();URL.revokeObjectURL(url);showToast('Backup wird heruntergeladen.')}
 async function importBackup(event){const file=event.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!data.questionBank||!data.teams)throw new Error('Das ist keine gültige Silvester-Show-Datei.');if(!confirm('Alle vorhandenen Fragen ersetzen?')){event.target.value='';return}data.questionBank=await normalizeBank(data.questionBank);applySaved(data);view='setup';$('gameView').classList.add('hidden');$('winnerView').classList.add('hidden');$('setupView').classList.remove('hidden');renderTeamSetup();renderEditor();await saveNow();$('resumeBtn').classList.toggle('hidden',!data.isPlaying);showToast('Daten erfolgreich geladen.')}catch(e){alert(e.message||'Datei konnte nicht geladen werden.')}event.target.value=''}
@@ -510,6 +544,19 @@ for(const n of ['finishShow','backToSetupConfirm'])wrap(n,o=>{o();if(view!=='gam
  if(!pulled)return;
  if(!playlist().length&&!youtube)try{const r=await fetch('musik.mp3');if(r.ok&&(r.headers.get('content-type')||'').startsWith('audio'))await addMusic([new File([await r.blob()],'musik.mp3',{type:'audio/mpeg'})])}catch(e){}
 })();
+</script>
+<script>
+function showPage(name){document.querySelectorAll('#setupView .page').forEach(p=>p.classList.toggle('hidden',p.dataset.page!==name));document.querySelectorAll('.pages button').forEach(b=>b.classList.toggle('on',b.dataset.go===name));if(name==='db')loadDb()}
+async function loadDb(){const box=$('dbList'),say=m=>box.innerHTML=`<div class="editor-empty">${m}</div>`;
+ const ask=()=>{say('Zum Laden bitte anmelden. <button class="small">Anmelden</button>');box.querySelector('button').onclick=()=>login(loadDb)};
+ if(!ONLINE)return say('Die Datenbank ist nur über die Webadresse der Seite erreichbar.');
+ if(!session)return ask();say('Lädt …');
+ try{pulled=false;await sync();const{questions}=await api('GET','show');
+  if(!questions.length)return say('Noch keine Fragen in der Datenbank.');
+  box.innerHTML=ROUND_KEYS.map((k,n)=>{const list=questions.filter(q=>q.round===k).sort((a,b)=>a.position-b.position);return`<h3 class="db-round">Runde ${n+1}: ${ROUND_INFO[k].title} (${list.length})</h3>`+list.map(q=>`<div class="track"><span>${esc(q.prompt||'Ohne Text')}<small>${esc(k==='r2'?q.answerValue+' '+q.unit:k==='r4'?(q.items||[]).join(', '):q.answer)}</small></span><button class="secondary small" data-k="${k}" data-id="${esc(q.id)}">Bearbeiten</button></div>`).join('')}).join('');
+  box.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{openRound(b.dataset.k);document.querySelector(`#questionList [data-qid="${b.dataset.id}"]`)?.closest('.editor-card').scrollIntoView({block:'center'})})
+ }catch(e){if(e.auth)return ask();say('Laden fehlgeschlagen. Bitte „Neu laden“ antippen.')}}
+showPage('home');
 </script>
 </body>
 </html>
