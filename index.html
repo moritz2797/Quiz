@@ -85,7 +85,7 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
 <body>
 <div class="wrap">
   <header class="top">
-    <div><div class="brand">★ DIE GROSSE SILVESTER-QUIZSHOW</div><div class="status">31. Dezember 2026 · Moderator-Modus</div></div>
+    <div><div class="brand">★ DIE GROSSE SILVESTER-QUIZSHOW</div><div class="status">31. Dezember 2026 · 4 Teams · 5 Runden</div></div>
     <div class="actions" style="margin:0"><button class="secondary" onclick="toggleFullscreen()">⛶ Vollbild</button><button class="secondary" id="soundBtn" onclick="toggleSound()">🔊 Sound an</button><button class="secondary" id="musicBtn" onclick="toggleMusic()">🎵 Musik starten</button><input type="range" id="musicVol" min="0" max="100" value="30" aria-label="Lautstärke Hintergrundmusik" oninput="audio.volume=this.value/100;ytVolume()"></div>
   </header>
 
@@ -104,7 +104,7 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
         <button class="round-row" onclick="openRound('r2')"><span class="rnum">2</span><span class="rtext"><b>Schätzen ist Wissen</b><small>Am nächsten dran gewinnt</small><em>4, 3, 2 und 1 Punkt</em></span><span class="rcount"><b id="count-r2">0</b><small>Fragen</small></span></button>
         <button class="round-row" onclick="openRound('r3')"><span class="rnum">3</span><span class="rtext"><b>Das Pixel-Rätsel</b><small>Bild schrittweise aufdecken</small><em>5 bis 1 Punkt</em></span><span class="rcount"><b id="count-r3">0</b><small>Fragen</small></span></button>
         <button class="round-row" onclick="openRound('r4')"><span class="rnum">4</span><span class="rtext"><b>Die richtige Reihenfolge</b><small>Ereignisse sortieren</small><em>1 Punkt je richtiger Position</em></span><span class="rcount"><b id="count-r4">0</b><small>Fragen</small></span></button>
-        <button class="round-row" onclick="openRound('r5')"><span class="rnum">5</span><span class="rtext"><b>INDIVIDUELLE WETTE</b><small>Jedes Team setzt selbst</small><em>Richtige Antwort verdoppelt den Einsatz</em></span><span class="rcount"><b id="count-r5">0</b><small>Fragen</small></span></button>
+        <button class="round-row" onclick="openRound('r5')"><span class="rnum">5</span><span class="rtext"><b>Alles oder nichts</b><small>Richtig verdoppelt – falsch verliert</small><em>Jedes Team setzt seinen Einsatz</em></span><span class="rcount"><b id="count-r5">0</b><small>Fragen</small></span></button>
       </div>
     </div>
     <div class="page" data-page="add">
@@ -116,7 +116,7 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
         <button class="tab" data-key="r2" onclick="switchEditorTab('r2')">2 · Schätzen</button>
         <button class="tab" data-key="r3" onclick="switchEditorTab('r3')">3 · Pixelbild</button>
         <button class="tab" data-key="r4" onclick="switchEditorTab('r4')">4 · Reihenfolge</button>
-        <button class="tab" data-key="r5" onclick="switchEditorTab('r5')">5 · Individuelle Wette</button>
+        <button class="tab" data-key="r5" onclick="switchEditorTab('r5')">5 · Alles oder nichts</button>
       </div>
       <div class="hint" id="editorHint"></div>
       <div id="questionList"></div>
@@ -183,7 +183,7 @@ const ROUND_INFO={
  r2:{title:'Schätzen ist Wissen',tag:'SCHÄTZFRAGE',hint:'Trage eine Frage und den tatsächlichen Zahlenwert ein. Optional kannst du eine Einheit und eine Erklärung ergänzen. Während der Show geben alle Teams eine Schätzung ab.',points:'4 / 3 / 2 / 1 Punkte nach Nähe'},
  r3:{title:'Das Pixel-Rätsel',tag:'BILDER-RÄTSEL',hint:'Lade ein Bild hoch und trage ein, was darauf zu sehen ist. Decke es während der Show per Klick stufenweise auf. Teams rufen ihre Vermutung hinein; du vergibst die Punkte direkt.',points:'5 Punkte am Anfang, danach 4 bis 1'},
  r4:{title:'Die richtige Reihenfolge',tag:'SORTIER-RÄTSEL',hint:'Trage die Ereignisse in der richtigen Reihenfolge ein, jeweils ein Ereignis pro Zeile. Während der Show wird die Liste für jedes Team gemischt und kann per Drag-and-drop sortiert werden. Optional kannst du ein Bild zur Aufgabe ergänzen.',points:'1 Punkt pro richtig platzierter Position'},
- r5:{title:'INDIVIDUELLE WETTE',tag:'FINALE',hint:'Trage drei Fragen mit steigender Schwierigkeit ein. Optional kannst du für jede Frage Antworten A bis D hinterlegen. Ein viertes Feld wird als optionale Stechfrage verwendet.',points:'Eigener Einsatz: richtig verdoppelt, falsch Einsatz verloren'}
+ r5:{title:'Alles oder nichts',tag:'FINALE',hint:'Trage drei Fragen mit steigender Schwierigkeit ein. Optional kannst du für jede Frage Antworten A bis D hinterlegen. Ein viertes Feld wird als optionale Stechfrage verwendet.',points:'Richtig verdoppelt den Einsatz – falsch ist der Einsatz verloren'}
 };
 let teams=[1,2,3,4].map(i=>({name:'Team '+i,score:0}));
 let questionBank={r1:[],r2:[],r3:[],r4:[],r5:[]};
@@ -533,7 +533,7 @@ renderScorebar=()=>{const top=Math.max(...teams.map(t=>t.score));$('scorebar').i
  const from=[...shownScores],t0=performance.now();const step=n=>{const k=Math.max(0,Math.min(1,(n-t0)/700));teams.forEach((t,i)=>{shownScores[i]=k<1?from[i]+(t.score-from[i])*k:t.score;document.querySelectorAll(`[data-i="${i}"].score span,.score span[data-i="${i}"]`).forEach(e=>e.textContent=pt(k<1?Math.round(shownScores[i]):t.score))});if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
 function intro(then){const i=ROUND_INFO[keyNow()],d=document.createElement('div');d.id='intro';d.innerHTML=`<p>Runde ${roundIndex+1} von 5</p><h1>${i.title}</h1><p>${['Alle Teams antworten. Richtig gibt 1 Punkt.','Schätzt eine Zahl. Am nächsten dran gibt 4 Punkte, dann 3, 2, 1.','Je früher erkannt, desto mehr Punkte: 5 bis 1. Nur das erste richtige Team punktet.','Bringt alles in die richtige Reihenfolge. Jede richtige Position gibt 1 Punkt.','Jedes Team setzt unabhängig. Eine richtige Antwort verdoppelt den eigenen Einsatz; eine falsche Antwort beendet den Einsatz ohne Rückgabe. Bei Gleichstand entscheidet eine Stechfrage.'][roundIndex]}</p><button>Los geht's</button>`;d.querySelector('button').onclick=()=>{d.remove();then&&then()};document.body.append(d)}
 function leave(){stopTimer();if(keyNow()==='r2')timerLeft=45;if(currentQuestion)hist[currentQuestion.id]=JSON.parse(JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,eval(k)]))))}
-function enter(){currentQuestion=currentList()[questionIndex];const s=hist[currentQuestion.id];if(s){const c=JSON.parse(JSON.stringify(s));for(const k of KEYS)eval(k+'=c[k]')}else resetRuntime();renderGame();saveNow();if(!s&&questionIndex===0)intro();else if(keyNow()!=='r2')renderGame()}
+function enter(){currentQuestion=currentList()[questionIndex];const s=hist[currentQuestion?.id];if(s){const c=JSON.parse(JSON.stringify(s));for(const k of KEYS){if(k==='r5'&&!c[k])continue;eval(k+'=c[k]')}}else resetRuntime();renderGame();saveNow();if(!s&&questionIndex===0)intro();else if(keyNow()!=='r2')renderGame()}
 nextQuestion=()=>{leave();if(++questionIndex>=currentList().length){if(roundIndex>=4){questionIndex--;return finishShow()}roundIndex++;questionIndex=0}enter()};
 function prevQuestion(){if(roundIndex===4)return showToast('In Runde 5 gibt es kein Zurück. Nutze „Rückgängig“.');if(!roundIndex&&!questionIndex)return showToast('Das ist die erste Frage.');leave();if(--questionIndex<0){roundIndex--;questionIndex=currentList().length-1}enter()}
 wrap('startNewGame',o=>{o();if(view==='game'&&!roundIndex&&!questionIndex)intro()});
@@ -558,7 +558,7 @@ renderEditor();
 .r5 input{width:100%;font-size:34px;text-align:center}.r5 button{width:100%;margin-top:8px}
 </style>
 <script>
-ROUND_INFO.r5={title:'INDIVIDUELLE WETTE',tag:'FINALE',hint:'Frage 1 bis 3 werden schwerer. Jede richtige Antwort verdoppelt den eigenen Einsatz.',points:'Eigener Einsatz: richtig verdoppelt, falsch Einsatz verloren'};
+ROUND_INFO.r5={title:'Alles oder nichts',tag:'FINALE',hint:'Frage 1 bis 3 werden schwerer. Jede richtige Antwort verdoppelt den eigenen Einsatz.',points:'Richtig verdoppelt den Einsatz – falsch ist der Einsatz verloren'};
 const r5New=pot=>({phase:'bet',bets:['','','',''],answers:['','','',''],cur:0,conf:[false,false,false,false],ok:[false,false,false,false],gain:[0,0,0,0],pre:[0,0,0,0],tied:[],pot:0,deducted:false,evaluated:false,winner:-1});
 let r5=r5New(0);KEYS.push('r5');
 wrap('resetRuntime',o=>{o();r5=r5New(roundIndex===4?r5.pot:0)});
@@ -660,6 +660,12 @@ body.tv .timer.urgent{animation:tick .5s infinite alternate}@keyframes tick{to{t
 body.tv .reveal{font-size:28px;animation:rise .5s}body.tv .reveal h3{font-size:40px}
 .rank{display:grid;grid-template-columns:60px 1fr auto auto;gap:18px;align-items:center;padding:10px 18px;margin:8px 0;border-left:10px solid var(--c);background:#111f55;border-radius:10px;font-size:30px;text-align:left;animation:rise .5s both}
 .ladder{display:flex;gap:10px;justify-content:center;margin:8px 0}.ladder b{font-size:30px;padding:6px 24px;border:2px solid #435a80;border-radius:12px}.ladder b.on{background:var(--gold);color:#06102a;transform:scale(1.15)}.ladder b.gone{opacity:.3}
+.top{box-shadow:0 14px 44px #02071155}.top .status{margin-top:7px;letter-spacing:.02em}.top .actions{margin:0!important}
+#setupView>.page{animation:setupIn .35s ease-out}@keyframes setupIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.round-row{transition:transform .16s,box-shadow .16s,border-color .16s}.round-row:hover{transform:translateX(4px);box-shadow:0 10px 28px #0004;border-color:#e7efff55}.round-row:nth-child(5){--rc:#ffc93c}
+.pages button{min-height:48px;transition:background .16s,transform .16s}.pages button:hover{transform:translateY(-2px)}.pages button.on{box-shadow:0 8px 24px #ffc93c22}
+.start .go{min-height:64px;box-shadow:0 10px 30px #ffc93c33}.start .secondary{min-height:52px}
+.r1-team-button{overflow-wrap:anywhere}.r1-option{overflow-wrap:anywhere}.team-answer-card{overflow-wrap:anywhere}
 .sort-text{font-size:21px}.sortable-item.ok,.sortable-item.no{animation:mark .4s both}.sortable-item.ok{--m:#176247;--b:#59d69b}.sortable-item.no{--m:#4a1d33;--b:#c4506a}
 @keyframes mark{to{background:var(--m);border-color:var(--b)}}
 #intro{background:#050b1ff7;overflow:auto}#intro h1{font-size:6vw;animation:rise .6s}#intro .standings{width:min(1000px,92vw)}
