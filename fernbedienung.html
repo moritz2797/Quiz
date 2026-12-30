@@ -45,13 +45,13 @@ function actionHint(){
 }
 function draw(){
  const playing=S.view==='game';
- let h=playing?`<small>Runde ${S.round} · Frage ${S.no}/${S.of} <span id="timer"></span></small><div class="phase"><small>JETZT ERLEDIGEN</small><h3>${esc(S.q)}</h3><p>${esc(actionHint())}</p></div><div class="sol">Lösung: ${esc(S.solution)}</div>`:'<p>Starte das Quiz am Laptop.</p>';
+ let h=playing?`<small>Runde ${S.round} · Frage ${S.no}/${S.of}</small><div class="phase"><small>JETZT ERLEDIGEN</small><h3>${esc(S.q)}</h3><p>${esc(actionHint())}</p></div><div class="sol">Lösung: ${esc(S.solution)}</div>`:'<p>Starte das Quiz am Laptop.</p>';
  h+=S.teams.map((t,i)=>`<div class="team" style="--c:${C[i]}"><div class="row team-name-row" style="align-items:center"><b style="flex:3">${esc(t.n)} · ${t.p}</b>${b('− 1',{t:'score',i,d:-1},'secondary')}${b('+ 1',{t:'score',i,d:1},'secondary')}</div>${playing?entry(i):''}</div>`).join('');
  if(playing&&S.key==='r2'&&!S.done)h+='<div class="row"><button class="main" data-all>Schätzungen übernehmen</button></div>';
  if(playing)h+='<div class="action-panel"><small>Laptop-Aktion</small>'+S.buttons.map((l,i)=>'<div class="row">'+b(l,{t:'btn',i},i?'secondary':'main')+'</div>').join('')+'</div><div class="action-panel"><small>Navigation</small><div class="row">'+b('← Zurück',{t:'prev'},'secondary',!S.canPrev)+b('↶ Rückgängig',{t:'undo'},'secondary')+b('Weiter →',{t:'next'},'main',!S.canNext)+'</div></div>';
  $('scores').innerHTML=S.teams.map((t,i)=>`<b style="--c:${C[i]}">${esc(t.n)}<br>${t.p}</b>`).join('');
  $('app').innerHTML=h+'<div class="row">'+b(S.music?'Musik stoppen':'Musik starten',{t:'music'})+'</div>'}
-$('app').addEventListener('focusout',()=>setTimeout(()=>{const j=JSON.stringify({...S,timer:0});if(j!==old&&!document.activeElement.dataset.d){old=j;draw()}},300));
+$('app').addEventListener('focusout',()=>setTimeout(()=>{const j=JSON.stringify(S);if(j!==old&&!document.activeElement.dataset.d){old=j;draw()}},300));
 $('app').oninput=e=>{if(e.target.dataset.d)draft[e.target.dataset.d]=e.target.value};
 $('app').onclick=e=>{const x=e.target.closest('button');if(!x)return;$('msg').textContent='';
  if(x.dataset.add!==undefined){const id=x.dataset.from,c=draft[id]??(x.closest('.team').querySelector('input').value);draft[id]=x.dataset.add?c+x.dataset.add:c.slice(0,-1);draw();return}
@@ -65,7 +65,7 @@ async function start(){
  if(!session){$('status').textContent='Bitte anmelden';return}
  await cl.realtime.setAuth(session.access_token);
  const join=()=>{if(ch)cl.removeChannel(ch);joined=Date.now();ch=cl.channel('quiz',{config:{private:true}});
- ch.on('broadcast',{event:'state'},({payload})=>{S=payload;seen=Date.now();const j=JSON.stringify({...S,timer:0});if(j!==old){const f=document.activeElement;if(!(f&&f.dataset.d&&f.dataset.d.startsWith(S.qid+S.key+(S.phase||'')))){old=j;draw()}}if($('timer'))$('timer').textContent=S.timer===null?'':'· ⏱ '+S.timer})
+ ch.on('broadcast',{event:'state'},({payload})=>{S=payload;seen=Date.now();const j=JSON.stringify(S);if(j!==old){const f=document.activeElement;if(!(f&&f.dataset.d&&f.dataset.d.startsWith(S.qid+S.key+(S.phase||'')))){old=j;draw()}}})
  .on('broadcast',{event:'toast'},({payload})=>$('msg').textContent=payload.m)
  .subscribe(s=>{if(s==='SUBSCRIBED')send({t:'hello'})})};join();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)send({t:'hello'})});

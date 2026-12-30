@@ -1,5 +1,5 @@
 // Offline-Kopie: erst Netz, sonst Cache. Jede Datei wird unter ihrer eigenen Adresse gespeichert.
-const C='quiz-v3',FILES=['./','index.html','fernbedienung.html','host.js','quiz-vorlage.xlsx',
+const C='quiz-v4',FILES=['./','index.html','fernbedienung.html','host.js','quiz-vorlage.xlsx',
 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'];
