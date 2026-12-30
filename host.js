@@ -11,7 +11,7 @@ function state(){
  const s={view,k:sig(),qid:qid(),teams:teams.map(t=>({n:t.name,p:pt(t.score)})),buttons:[],music:playing};
  if(!s.qid)return s;
  const q=currentQuestion,key=keyNow(),intro=$('intro');
- Object.assign(s,{key,round:roundIndex+1,no:questionIndex+1,of:currentList().length,q:$('questionText').textContent,timer:$('timerBox').classList.contains('hidden')?null:timerLeft,letters:!!r1CorrectLetter()});
+ Object.assign(s,{key,round:roundIndex+1,no:questionIndex+1,of:currentList().length,q:$('questionText').textContent,letters:!!r1CorrectLetter()});
  s.solution=key==='r2'?fmt(q.answerValue)+' '+(q.unit||''):key==='r4'?(q.items||[]).map((x,i)=>(i+1)+'. '+x).join(' · '):q.answer;
  if(key==='r5'&&r5.phase==='stech')s.solution=questionBank.r5[3]?.answer||'mündlich';
  s.n=(q.items||[]).length;s.canPrev=!intro&&roundIndex!==4&&!!(roundIndex||questionIndex);s.canNext=!intro&&(roundIndex!==4||r5.phase==='done');
