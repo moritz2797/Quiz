@@ -46,7 +46,7 @@ function run(c){
  else if(c.t==='score')adjust(c.i,c.d);
  else if(view!=='game'||document.querySelector('dialog[open]'))return send(true);
  else if(c.t==='set'){if(c.qid===qid())set(c.i,c.v)}
- else if(c.k===sig()&&!busy){busy=true;setTimeout(()=>busy=false,600);
+ else if((c.k===sig()||(['next','prev','undo'].includes(c.t)&&c.qid===qid()))&&!busy){busy=true;setTimeout(()=>busy=false,600);
   if(c.t==='btn')($('intro')?$('intro').querySelector('button'):$('questionActions').querySelectorAll('button')[c.i])?.click();
   else if(!$('intro')){if(c.t==='next')nextQuestion();if(c.t==='prev')prevQuestion();if(c.t==='undo')document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}))}}
  send(true)}
