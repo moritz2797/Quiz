@@ -3,12 +3,13 @@
 if(!ONLINE||!window.supabase)return;
 const cl=supabase.createClient(SB,SBKEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'host'}});
 let ch=null,ok=false,last='',busy=false;
-document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h'&&view==='game'&&!e.target.matches?.('input,textarea')){document.body.classList.toggle('fern');dispatchEvent(new Event('resize'))}});
 const qid=()=>view==='game'&&currentQuestion?currentQuestion.id:'';
 const sig=()=>[view,roundIndex,questionIndex,r1Evaluated,r2Evaluated,r3Stage,r3Finished,r4Evaluated,shown,r5.phase,!!$('intro')].join();
-function base(){const k='r4base_'+qid();if(!shown&&!r4Evaluated&&r4Orders[0])localStorage.setItem(k,JSON.stringify(r4Orders[0]));return JSON.parse(localStorage.getItem(k)||'null')||[...(currentQuestion.items||[]).keys()]}
+function base(){const n=(currentQuestion.items||[]).length;return r4Base.length===n?r4Base:[...Array(n).keys()]}
+// Ändert sich bei jedem neuen Spiel, damit die Fernbedienung alte Eingaben verwirft.
+let game=Date.now();wrap('startNewGame',o=>{game=Date.now();o()});
 function state(){
- const s={view,k:sig(),qid:qid(),teams:teams.map(t=>({n:t.name,p:pt(t.score)})),buttons:[],music:playing};
+ const s={view,game,k:sig(),qid:qid(),teams:teams.map(t=>({n:t.name,p:pt(t.score)})),buttons:[],music:playing};
  if(!s.qid)return s;
  const q=currentQuestion,key=keyNow(),intro=$('intro');
  Object.assign(s,{key,round:roundIndex+1,no:questionIndex+1,of:currentList().length,q:$('questionText').textContent,letters:!!r1CorrectLetter()});
@@ -41,7 +42,6 @@ function set(i,v){
  saveSoon()}
 function run(c){
  remoteSeenAt=Date.now();if(typeof updateEmergencyNav==='function')updateEmergencyNav();
- if(!document.body.dataset.phone){document.body.dataset.phone=1;document.body.classList.add('fern');dispatchEvent(new Event('resize'))}
  if(c.t==='hello')return send(true);
  if(c.t==='music')toggleMusic();
  else if(c.t==='score')adjust(c.i,c.d);
