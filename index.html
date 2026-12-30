@@ -108,6 +108,7 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
       </div>
     </div>
     <div class="page" data-page="add">
+    <div class="panel"><h2 class="section-title">📥 Aus Excel importieren</h2><div class="actions"><label class="file-button">Excel-Datei wählen<input type="file" accept=".xlsx,.xls,.csv" onchange="importExcel(event)"></label><a class="file-button" href="quiz-vorlage.xlsx" download>Vorlage herunterladen</a></div></div>
     <section class="panel" id="editorPanel">
       <div class="editor-head"><div><h2 class="section-title" style="margin-bottom:4px">📝 Fragen-Editor</h2><p class="save-state" role="status"></p></div></div>
       <div class="tabs" id="editorTabs">
@@ -182,7 +183,7 @@ const ROUND_INFO={
  r2:{title:'Schätzen ist Wissen',tag:'SCHÄTZFRAGE',hint:'Trage eine Frage und den tatsächlichen Zahlenwert ein. Optional kannst du eine Einheit und eine Erklärung ergänzen. Während der Show haben alle Teams 30 Sekunden für ihre Schätzung.',points:'4 / 3 / 2 / 1 Punkte nach Nähe'},
  r3:{title:'Das Pixel-Rätsel',tag:'BILDER-RÄTSEL',hint:'Lade ein Bild hoch und trage ein, was darauf zu sehen ist. Decke es während der Show per Klick stufenweise auf. Teams rufen ihre Vermutung hinein; du vergibst die Punkte direkt.',points:'5 Punkte am Anfang, danach 4 bis 1'},
  r4:{title:'Die richtige Reihenfolge',tag:'SORTIER-RÄTSEL',hint:'Trage die Ereignisse in der richtigen Reihenfolge ein, jeweils ein Ereignis pro Zeile. Während der Show wird die Liste für jedes Team gemischt und kann per Drag-and-drop sortiert werden. Optional kannst du ein Bild zur Aufgabe ergänzen.',points:'1 Punkt pro richtig platzierter Position'},
- r5:{title:'ALLES ODER NICHTS',tag:'JACKPOT-RUNDE',hint:'Trage drei Fragen mit steigender Schwierigkeit ein. Optional kannst du für jede Frage Antworten A bis D hinterlegen. Ein viertes Feld wird als optionale Stechfrage verwendet.',points:'Richtige Teams teilen den Jackpot'}
+ r5:{title:'ALLES ODER NICHTS',tag:'JACKPOT-RUNDE',hint:'Trage drei Fragen mit steigender Schwierigkeit ein. Optional kannst du für jede Frage Antworten A bis D hinterlegen. Ein viertes Feld wird als optionale Stechfrage verwendet.',points:'Richtige Teams teilen den Jackpot nach Einsatz'}
 };
 let teams=[1,2,3,4].map(i=>({name:'Team '+i,score:0}));
 let questionBank={r1:[],r2:[],r3:[],r4:[],r5:[]};
@@ -190,7 +191,7 @@ let editorTab='r1',roundIndex=0,questionIndex=0,currentQuestion=null;
 let r1Answers=['','','',''],r1Correct=[false,false,false,false],r1Evaluated=false,r1TeamCursor=0;
 let r2Estimates=['','','',''],r2Evaluated=false,timerLeft=30,timerHandle=null;
 let r3Stage=0,r3Guesses=['','','',''],r3Correct=[false,false,false,false],r3Solved=[false,false,false,false],r3StageEvaluated=false,r3Finished=false;
-let r4Orders=[],r4Evaluated=false,r4Entered=[false,false,false,false];
+let r4Orders=[],r4Evaluated=false,r4Entered=[false,false,false,false],r4Base=[];
 let shown=false,actx=null,soundOn=true,dragState=null,saveHandle=null,view='setup',gameInProgress=false,feedbackBackup=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -214,12 +215,12 @@ function toggleFullscreen(){if(!document.fullscreenElement)document.documentElem
 // Persistenz: IndexedDB speichert auch hochgeladene Bilder. LocalStorage dient als einfacher Rückfall.
 let dbPromise;
 function openDB(){if(!('indexedDB'in window))return Promise.reject(new Error('IndexedDB nicht verfügbar'));if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open('SilvesterShow2026DB',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('kv'))req.result.createObjectStore('kv')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});return dbPromise}
-function snapshot(){return {teams,questionBank,roundIndex,questionIndex,isPlaying:gameInProgress,r1Answers,r1Correct,r1Evaluated,r1TeamCursor,r2Estimates,r2Evaluated,timerLeft,r3Stage,r3Guesses,r3Correct,r3Solved,r3StageEvaluated,r3Finished,r4Orders,r4Evaluated,shown,r4Entered}}
+function snapshot(){return {r4Base,teams,questionBank,roundIndex,questionIndex,isPlaying:gameInProgress,r1Answers,r1Correct,r1Evaluated,r1TeamCursor,r2Estimates,r2Evaluated,timerLeft,r3Stage,r3Guesses,r3Correct,r3Solved,r3StageEvaluated,r3Finished,r4Orders,r4Evaluated,shown,r4Entered}}
 function saveNow(){tidyFiles();syncSoon();return saveLocal()}
 async function saveLocal(){const data={...snapshot(),...syncSnapshot()};try{const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(data,'app');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}catch(e){try{localStorage.setItem('silvesterShow2026_v2',JSON.stringify(data))}catch(err){showToast('Speichern nicht möglich. Bitte Daten sichern.')}}}
 function saveSoon(){clearTimeout(saveHandle);saveHandle=setTimeout(saveNow,300)}
 async function readSaved(){try{const db=await openDB();const data=await new Promise((resolve,reject)=>{const tx=db.transaction('kv','readonly');const req=tx.objectStore('kv').get('app');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});if(data)return data}catch(e){}try{const raw=localStorage.getItem('silvesterShow2026_v2');return raw?JSON.parse(raw):null}catch(e){return null}}
-function applySaved(data){if(!data)return;teams=Array.isArray(data.teams)&&data.teams.length===4?data.teams:teams;questionBank=data.questionBank||questionBank;roundIndex=Math.max(0,Math.min(4,Number(data.roundIndex)||0));questionIndex=Math.max(0,Number(data.questionIndex)||0);r1Answers=data.r1Answers||['','','',''];r1Correct=data.r1Correct||[false,false,false,false];r1Evaluated=!!data.r1Evaluated;r1TeamCursor=Math.max(0,Math.min(3,Number(data.r1TeamCursor)||0));r2Estimates=data.r2Estimates||['','','',''];r2Evaluated=!!data.r2Evaluated;timerLeft=Number.isFinite(data.timerLeft)?data.timerLeft:30;r3Stage=data.r3Stage||0;r3Guesses=data.r3Guesses||['','','',''];r3Correct=data.r3Correct||[false,false,false,false];r3Solved=data.r3Solved||[false,false,false,false];r3StageEvaluated=!!data.r3StageEvaluated;r3Finished=!!data.r3Finished;r4Orders=data.r4Orders||[];r4Evaluated=!!data.r4Evaluated;r4Entered=data.r4Entered||[false,false,false,false];gameInProgress=!!data.isPlaying;shown=!!data.shown;}
+function applySaved(data){if(!data)return;r4Base=data.r4Base||[];teams=Array.isArray(data.teams)&&data.teams.length===4?data.teams:teams;questionBank=data.questionBank||questionBank;roundIndex=Math.max(0,Math.min(4,Number(data.roundIndex)||0));questionIndex=Math.max(0,Number(data.questionIndex)||0);r1Answers=data.r1Answers||['','','',''];r1Correct=data.r1Correct||[false,false,false,false];r1Evaluated=!!data.r1Evaluated;r1TeamCursor=Math.max(0,Math.min(3,Number(data.r1TeamCursor)||0));r2Estimates=data.r2Estimates||['','','',''];r2Evaluated=!!data.r2Evaluated;timerLeft=Number.isFinite(data.timerLeft)?data.timerLeft:30;r3Stage=data.r3Stage||0;r3Guesses=data.r3Guesses||['','','',''];r3Correct=data.r3Correct||[false,false,false,false];r3Solved=data.r3Solved||[false,false,false,false];r3StageEvaluated=!!data.r3StageEvaluated;r3Finished=!!data.r3Finished;r4Orders=data.r4Orders||[];r4Evaluated=!!data.r4Evaluated;r4Entered=data.r4Entered||[false,false,false,false];gameInProgress=!!data.isPlaying;shown=!!data.shown;}
 
 function renderTeamSetup(){ $('teamSetup').innerHTML=teams.map((t,i)=>`<div class="team-setup"><label for="teamName${i}">TEAM ${i+1}</label><input id="teamName${i}" class="team-name" maxlength="30" value="${esc(t.name)}" oninput="changeTeamName(${i},this.value)"></div>`).join('') }
 function changeTeamName(i,value){teams[i].name=value.trim()||'Team '+(i+1);renderScorebar();saveSoon()}
@@ -246,7 +247,7 @@ $('questionList').addEventListener('change',e=>{const el=e.target;if(el.type==='
 
 function validateQuestionBank(){for(const key of ROUND_KEYS){if(!questionBank[key]?.length){alert('Bitte lege mindestens eine Aufgabe für Runde '+(ROUND_KEYS.indexOf(key)+1)+' an.');switchEditorTab(key);toggleEditor(true);return false}}
  for(const [i,q] of questionBank.r1.entries()){if(!q.prompt?.trim()||!q.answer?.trim()){alert('Runde 1, Aufgabe '+(i+1)+': Bitte Frage und richtige Antwort eintragen.');switchEditorTab('r1');toggleEditor(true);return false}}
- for(const [i,q] of questionBank.r1.entries()){currentQuestion=q;const bad=r1Options().length&&!r1CorrectLetter();currentQuestion=null;if(bad){alert('Runde 1, Aufgabe '+(i+1)+': Die richtige Antwort passt zu keiner der Antworten A bis D.');switchEditorTab('r1');toggleEditor(true);return false}}
+ for(const [i,q] of [...questionBank.r1,...questionBank.r5.slice(0,3)].entries()){currentQuestion=q;const bad=r1Options().length&&!r1CorrectLetter();currentQuestion=null;if(bad){alert((i<questionBank.r1.length?'Runde 1, Aufgabe '+(i+1):'Runde 5, Frage '+(i-questionBank.r1.length+1))+': Die richtige Antwort passt zu keiner der Antworten A bis D.');switchEditorTab('r1');toggleEditor(true);return false}}
  for(const [i,q] of questionBank.r2.entries()){if(!q.prompt?.trim()||q.answerValue===''||!Number.isFinite(Number(q.answerValue))){alert('Runde 2, Aufgabe '+(i+1)+': Bitte Frage und gültigen Zahlenwert eintragen.');switchEditorTab('r2');toggleEditor(true);return false}}
  for(const [i,q] of questionBank.r3.entries()){if(!q.prompt?.trim()||!q.answer?.trim()||!imgs(q).length){alert('Runde 3, Aufgabe '+(i+1)+': Bitte Aufgabenstellung, Lösung und Bild eintragen.');switchEditorTab('r3');toggleEditor(true);return false}}
  for(const [i,q] of questionBank.r4.entries()){if(!q.prompt?.trim()||(q.items||[]).filter(x=>x.trim()).length<3){alert('Runde 4, Aufgabe '+(i+1)+': Bitte Aufgabenstellung und mindestens drei Ereignisse eintragen.');switchEditorTab('r4');toggleEditor(true);return false}}
@@ -279,13 +280,13 @@ function renderR1(){const options=r1Options(),correct=r1CorrectLetter();$('quest
 function evaluateR1(){if(r1Evaluated)return;const correct=r1CorrectLetter();if(correct)r1Correct=r1Answers.map(a=>!!a&&r1AnswerLetter(a)===correct);r1Correct.forEach((yes,i)=>{if(yes)teams[i].score+=1});r1Evaluated=true;renderGame();beep(820,.14);saveNow()}
 function renderR2(){$('questionActions').innerHTML='';shown=r2Evaluated;const u=currentQuestion.unit?' '+currentQuestion.unit:'';$('roundInteraction').innerHTML=`<div class="hint">30 Sekunden zum Schätzen. Eintragen kannst du auch danach noch. Die Werte bleiben bis zur Auswertung verdeckt.</div>`+cards(r2Estimates,'r2Estimates',()=>'');
  if(r2Evaluated){showSolution(`Richtige Lösung: ${fmt(currentQuestion.answerValue)}${u}`,currentQuestion.explanation);$('feedback').innerHTML+=renderEstimateResults();addAction('Nächste Frage',nextQuestion)}else{addAction('Auswerten',evaluateR2);if(timerLeft>0)addAction(timerHandle?'Timer pausieren':'Timer fortsetzen',toggleTimer,'secondary')}}
-function startTimer(){if(timerHandle||timerLeft<=0||(keyNow()==='r2'&&r2Evaluated)||(keyNow()==='r5'&&r5.phase!=='frage'))return;timerHandle=setInterval(()=>{timerLeft--;updateTimerDisplay();saveSoon();if(timerLeft<=0){stopTimer();beep(240,.4);showToast('⏰ Die 30 Sekunden sind vorbei!');if(keyNow()==='r5'&&r5.phase==='frage')r5Eval();else renderGame()}},1000);updateTimerDisplay();renderGame()}
+function startTimer(){if(timerHandle||timerLeft<=0||(keyNow()==='r2'&&r2Evaluated)||(keyNow()==='r5'&&r5.phase!=='frage'))return;timerHandle=setInterval(()=>{timerLeft--;updateTimerDisplay();saveSoon();if(timerLeft<=0){stopTimer();beep(240,.4);showToast('⏰ Die 30 Sekunden sind vorbei!');if(keyNow()==='r5'&&r5.phase==='frage')r5Eval();else $('questionActions').children[1]?.remove()}},1000);updateTimerDisplay();renderGame()}
 function stopTimer(){if(timerHandle){clearInterval(timerHandle);timerHandle=null}}
 function toggleTimer(){if(timerHandle){stopTimer();showToast('Countdown pausiert.')}else startTimer();renderGame();saveSoon()}
 function updateTimerDisplay(){$('timerDisplay').textContent=timerLeft;$('timerDisplay').classList.toggle('urgent',timerLeft<=5&&timerLeft>0)}
 function evaluateR2(){if(r2Evaluated)return;const bad=r2Estimates.findIndex(v=>String(v).trim()&&!Number.isFinite(guess(v)));if(bad>=0)return showToast(teams[bad].name+': Bitte nur die Zahl eintragen.');stopTimer();const entries=r2Estimates.map((v,i)=>({i,value:guess(v),error:Math.abs(guess(v)-Number(currentQuestion.answerValue))})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.error-b.error);const rankPoints=[4,3,2,1];let pos=0;while(pos<entries.length){let end=pos+1;while(end<entries.length&&Math.abs(entries[end].error-entries[pos].error)<1e-9)end++;const pool=rankPoints.slice(pos,Math.min(end,4));const points=pool.length?pool.reduce((a,b)=>a+b,0)/ (end-pos):0;for(let j=pos;j<end;j++)teams[entries[j].i].score+=points;pos=end}r2Evaluated=true;renderGame();beep(800,.14);saveNow()}
 function renderEstimateResults(){const rows=r2Estimates.map((v,i)=>({team:teams[i].name,value:guess(v),error:Math.abs(guess(v)-Number(currentQuestion.answerValue))})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.error-b.error);return `<div class="reveal"><h3>Auswertung der Schätzungen</h3><ol class="result-list">${rows.map((r,i)=>`<li>${esc(r.team)}: ${fmt(r.value)}${currentQuestion.unit?' '+esc(currentQuestion.unit):''} · Abstand ${fmt(r.error)}</li>`).join('')}${rows.length?'':'<li>Keine gültigen Schätzungen abgegeben.</li>'}</ol>${rows.some((r,i)=>i&&Math.abs(r.error-rows[i-1].error)<1e-9)?'<p>Die Punkte für gleiche Abstände wurden geteilt.</p>':''}</div>`}
-function renderR3(){const last=r3Stage>=4,points=Math.max(1,5-r3Stage);$('roundInteraction').innerHTML=`<div class="puzzle-wrap"><canvas id="puzzleCanvas" class="puzzle-canvas"></canvas></div><div class="stage-status">BILDSTUFE ${r3Stage+1} VON 5 · ${r3Finished?'LÖSUNG':points+' PUNKTE PRO TEAM'}</div><div class="hint">Teams rufen die Lösung hinein. Vergib die Punkte direkt an jedes Team mit der richtigen Antwort.</div><div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4><button class="answer-team-button ${r3Solved[i]?'awarded':''}" ${r3Solved[i]||r3Finished?'disabled':''} onclick="awardPuzzlePoint(${i})">${r3Solved[i]?'✓ Punkte vergeben':'Punkte vergeben · '+points}</button></div>`).join('')}</div>`;
+function renderR3(){const last=r3Stage>=4,points=Math.max(1,5-r3Stage);$('roundInteraction').innerHTML=`<div class="puzzle-wrap"><canvas id="puzzleCanvas" class="puzzle-canvas"></canvas></div><div class="stage-status">BILDSTUFE ${r3Stage+1} VON 5 · ${r3Finished?'LÖSUNG':points+' PUNKTE'}</div><div class="hint">Teams rufen die Lösung hinein. Nur das erste Team mit der richtigen Antwort bekommt die Punkte.</div><div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4><button class="answer-team-button ${r3Solved[i]?'awarded':''}" ${r3Solved[i]||r3Finished?'disabled':''} onclick="awardPuzzlePoint(${i})">${r3Solved[i]?'✓ Punkte vergeben':'Punkte vergeben · '+points}</button></div>`).join('')}</div>`;
  drawPuzzle();
  if(r3Finished){showSolution(`Gesucht war: ${currentQuestion.answer}`,currentQuestion.explanation);$('feedback').innerHTML+=pics(imgs(currentQuestion).slice(1));addAction('Nächste Frage',nextQuestion);return}
  $('questionActions').classList.add('stage-controls');addAction(last?'Lösung zeigen':'Bild weiter entpixeln',last?finishPuzzle:revealNextStage,'secondary');const solution=addAction('Lösung sofort zeigen',finishPuzzle,'secondary');solution.classList.add('small')}
@@ -293,21 +294,21 @@ function drawPuzzle(){const canvas=$('puzzleCanvas');if(!canvas||!currentQuestio
  const retry=()=>{if(canvas!==$('puzzleCanvas'))return;showToast('Bild wird noch geladen …');setTimeout(()=>{if(canvas===$('puzzleCanvas'))drawPuzzle()},3000)};
  img.onerror=retry;img.onload=()=>{if(canvas!==$('puzzleCanvas'))return;const maxW=1050,maxH=620,scale=Math.min(1,maxW/img.width,maxH/img.height);const w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale));canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');if(r3Finished){ctx.drawImage(img,0,0,w,h);return}const levels=[10,18,30,52,95],smallW=Math.min(w,levels[r3Stage]||95),smallH=Math.max(1,Math.round(smallW*h/w));const tmp=document.createElement('canvas');tmp.width=smallW;tmp.height=smallH;tmp.getContext('2d').drawImage(img,0,0,smallW,smallH);ctx.imageSmoothingEnabled=false;ctx.drawImage(tmp,0,0,smallW,smallH,0,0,w,h)};
  (FILE_ID.test(id)?fileBlob(id):Promise.resolve()).then(()=>{img.src=src(id)}).catch(retry)}
-function awardPuzzlePoint(i){if(r3Finished||r3Solved[i])return;teams[i].score+=Math.max(1,5-r3Stage);r3Solved[i]=true;renderGame();beep(760,.13);saveNow()}
+function awardPuzzlePoint(i){if(r3Finished||r3Solved[i])return;teams[i].score+=Math.max(1,5-r3Stage);r3Solved[i]=true;r3Finished=true;renderGame();beep(760,.13);saveNow()}
 function revealNextStage(){if(r3Stage>=4){finishPuzzle();return}r3Stage++;r3StageEvaluated=false;r3Guesses=['','','',''];r3Correct=[false,false,false,false];renderGame();saveNow()}
 function finishPuzzle(){r3Finished=true;renderGame();beep(900,.2);saveNow()}
 function renderR4(){$('questionActions').innerHTML='';const items=currentQuestion.items||[];if(r4Orders[0]?.length!==items.length){const s=mix(items.length);r4Orders=teams.map(()=>[...s])}
- if(!shown&&!r4Evaluated){$('roundInteraction').innerHTML=`<div class="hint">Schreibt eure Reihenfolge als Buchstaben auf einen Zettel. Danach: Stifte weg und eintragen.</div>`+r4Orders[0].map((x,i)=>`<div class="question" style="font-size:24px">${L(i)} · ${esc(items[x])}</div>`).join('');addAction('Stifte weg, Reihenfolgen eintragen',uncover);return}
- $('roundInteraction').innerHTML=`<div class="sorting-board">${teams.map((t,ti)=>`<div class="sorting-team ${r4Evaluated?'locked':''}"><h3>${esc(t.name)}</h3>${r4Evaluated?'':`<button class="secondary small" style="margin-bottom:8px" onclick="toggleNoEntry(${ti})">${r4Orders[ti][0]<0?'Doch abgegeben':'Keine Abgabe'}</button>`}<ol class="sortable-list">${r4Orders[ti][0]<0?'<li class="muted">Keine Abgabe, 0 Punkte</li>':r4Orders[ti].map((x,p)=>`<li class="sortable-item" draggable="${!r4Evaluated}" data-team="${ti}" data-pos="${p}" ondragstart="dragStart(event)" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropItem(event)" ondragend="dragEnd(event)"><span class="sort-number">${p+1}.</span><span class="sort-text">${esc(items[x])}</span>${r4Evaluated?'':`<span class="sort-controls"><button class="secondary" onclick="moveEvent(${ti},${p},-1)">↑</button><button class="secondary" onclick="moveEvent(${ti},${p},1)">↓</button></span>`}</li>`).join('')}</ol></div>`).join('')}</div>`;
+ if(!shown&&!r4Evaluated){r4Base=[...r4Orders[0]];$('roundInteraction').innerHTML=`<div class="hint">Schreibt eure Reihenfolge als Buchstaben auf einen Zettel. Danach: Stifte weg und eintragen.</div>`+r4Orders[0].map((x,i)=>`<div class="question" style="font-size:24px">${L(i)} · ${esc(items[x])}</div>`).join('');addAction('Stifte weg, Reihenfolgen eintragen',uncover);return}
+ $('roundInteraction').innerHTML=`<div class="sorting-board">${teams.map((t,ti)=>`<div class="sorting-team ${r4Evaluated?'locked':''}"><h3>${esc(t.name)}</h3>${r4Evaluated?'':`<button class="secondary small" style="margin-bottom:8px" onclick="toggleNoEntry(${ti})">${r4Orders[ti][0]<0?'Doch abgegeben':'Keine Abgabe'}</button>${r4Orders[ti][0]<0?'':` <button class="small ${r4Entered[ti]?'good':''}" onclick="r4Entered[${ti}]=true;renderR4();saveNow()">${r4Entered[ti]?'✓ eingetragen':'Passt so, bestätigen'}</button>`}`}<ol class="sortable-list">${r4Orders[ti][0]<0?'<li class="muted">Keine Abgabe, 0 Punkte</li>':r4Orders[ti].map((x,p)=>`<li class="sortable-item" draggable="${!r4Evaluated}" data-team="${ti}" data-pos="${p}" ondragstart="dragStart(event)" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropItem(event)" ondragend="dragEnd(event)"><span class="sort-number">${p+1}.</span><span class="sort-text">${L(r4Base.length===items.length?r4Base.indexOf(x):x)} · ${esc(items[x])}</span>${r4Evaluated?'':`<span class="sort-controls"><button class="secondary" onclick="moveEvent(${ti},${p},-1)">↑</button><button class="secondary" onclick="moveEvent(${ti},${p},1)">↓</button></span>`}</li>`).join('')}</ol></div>`).join('')}</div>`;
  if(r4Evaluated){showSolution('Die richtige Reihenfolge:',items.map((x,i)=>(i+1)+'. '+x).join('\n'));$('feedback').innerHTML+=`<div class="reveal"><h3>Ergebnis</h3><p>${r4Orders.map((o,i)=>`${esc(teams[i].name)}: ${o.filter((v,p)=>v===p).length} von ${items.length}`).join('<br>')}</p></div>`;addAction('Nächste Frage',nextQuestion)}else addAction('Reihenfolge auswerten',evaluateR4)}
-function toggleNoEntry(t){if(r4Evaluated)return;const n=(currentQuestion.items||[]).length;r4Orders[t]=r4Orders[t][0]<0?mix(n):Array(n).fill(-1);renderR4();saveNow()}
+function toggleNoEntry(t){if(r4Evaluated)return;const n=(currentQuestion.items||[]).length;r4Entered[t]=false;r4Orders[t]=r4Orders[t][0]<0?mix(n):Array(n).fill(-1);renderR4();saveNow()}
 function moveEvent(team,pos,delta){if(r4Evaluated)return;const list=r4Orders[team];const next=pos+delta;if(next<0||next>=list.length)return;[list[pos],list[next]]=[list[next],list[pos]];r4Entered[team]=true;renderR4();saveNow()}
 function dragStart(e){const li=e.currentTarget;dragState={team:Number(li.dataset.team),pos:Number(li.dataset.pos)};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(dragState.pos));li.classList.add('dragging')}
 function dragOver(e){e.preventDefault();e.dataTransfer.dropEffect='move';e.currentTarget.classList.add('drag-over')}
 function dragLeave(e){e.currentTarget.classList.remove('drag-over')}
 function dropItem(e){e.preventDefault();const target=e.currentTarget;target.classList.remove('drag-over');if(!dragState||r4Evaluated)return;const toTeam=Number(target.dataset.team),toPos=Number(target.dataset.pos);if(toTeam!==dragState.team)return;const a=r4Orders[toTeam],from=dragState.pos;if(from===toPos)return;r4Entered[toTeam]=true;const [moved]=a.splice(from,1);a.splice(toPos,0,moved);dragState=null;renderR4();saveNow()}
 function dragEnd(e){e.currentTarget.classList.remove('dragging');document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));dragState=null}
-function evaluateR4(){if(r4Evaluated)return;const items=currentQuestion.items||[];r4Orders=r4Orders.map((o,i)=>r4Entered[i]?o:o.map(()=>-1));r4Orders.forEach((order,i)=>{const correct=order.filter((item,pos)=>item===pos).length;teams[i].score+=correct});r4Evaluated=true;renderGame();beep(820,.15);saveNow()}
+function evaluateR4(){if(r4Evaluated)return;const items=currentQuestion.items||[];const open=r4Orders.findIndex((o,i)=>o[0]>=0&&!r4Entered[i]);if(open>=0)return showToast(teams[open].name+': bitte bestätigen oder „Keine Abgabe“ wählen.');r4Orders.forEach((order,i)=>{const correct=order.filter((item,pos)=>item===pos).length;teams[i].score+=correct});r4Evaluated=true;renderGame();beep(820,.15);saveNow()}
 function showSolution(title,explanation){$('feedback').innerHTML=`<div class="reveal"><h3>✓ ${esc(title)}</h3><p>${esc(explanation||'Auflösung!').replace(/\n/g,'<br>')}</p></div>`}
 function nextQuestion(){stopTimer();questionIndex++;if(questionIndex>=currentList().length){if(roundIndex>=4){finishShow();return}roundIndex++;questionIndex=0}currentQuestion=currentList()[questionIndex];resetRuntime();loadQuestion(false)}
 function showFullScoreboard(){if(feedbackBackup===null)feedbackBackup=$('feedback').innerHTML;const sorted=[...teams].sort((a,b)=>b.score-a.score);const html=`<div class="reveal"><h3>Aktueller Spielstand</h3><table class="score-table"><thead><tr><th>Platz</th><th>Team</th><th>Punkte</th></tr></thead><tbody>${sorted.map((t,i)=>`<tr><td>${sorted.findIndex(x=>Math.abs(x.score-t.score)<1e-6)+1}</td><td>${esc(t.name)}</td><td><strong>${pt(t.score)}</strong></td></tr>`).join('')}</tbody></table><button class="secondary" style="margin-top:12px" onclick="closeFullScoreboard()">Schließen</button></div>`;$('feedback').innerHTML=html;$('feedback').scrollIntoView({behavior:'smooth',block:'nearest'})}
@@ -510,7 +511,7 @@ for(const n of ['pause','ended'])document.addEventListener(n,e=>{if(e.target.mat
 </script>
 <script>
 let hist={},shownScores=[0,0,0,0];
-const KEYS=['r1Answers','r1Correct','r1Evaluated','r1TeamCursor','r2Estimates','r2Evaluated','timerLeft','r3Stage','r3Guesses','r3Correct','r3Solved','r3StageEvaluated','r3Finished','r4Orders','r4Evaluated','shown','r4Entered'];
+const KEYS=['r1Answers','r1Correct','r1Evaluated','r1TeamCursor','r2Estimates','r2Evaluated','timerLeft','r3Stage','r3Guesses','r3Correct','r3Solved','r3StageEvaluated','r3Finished','r4Orders','r4Evaluated','shown','r4Entered','r4Base'];
 function wrap(name,f){const old=window[name];window[name]=(...a)=>f(old,...a)}
 wrap('snapshot',o=>({...o(),hist}));
 wrap('applySaved',(o,d)=>{o(d);hist=d?.hist||{}});
@@ -518,7 +519,7 @@ wrap('startNewGame',o=>{const h=hist;hist={};o();if(view!=='game')hist=h});
 function adjust(i,d){teams[i].score=Math.max(0,teams[i].score+d);renderScorebar();saveNow()}
 renderScorebar=()=>{const top=Math.max(...teams.map(t=>t.score));$('scorebar').innerHTML=$('winnerScorebar').innerHTML=teams.map((t,i)=>`<div class="score"><strong>${top>0&&t.score===top?'👑 ':''}${esc(t.name)}</strong><div class="fix"><button onclick="adjust(${i},-1)">−</button><button onclick="adjust(${i},1)">+</button></div><span data-i="${i}">${pt(shownScores[i])}</span></div>`).join('');
  const from=[...shownScores],t0=performance.now();const step=n=>{const k=Math.max(0,Math.min(1,(n-t0)/700));teams.forEach((t,i)=>{shownScores[i]=k<1?from[i]+(t.score-from[i])*k:t.score;document.querySelectorAll(`[data-i="${i}"].score span,.score span[data-i="${i}"]`).forEach(e=>e.textContent=pt(k<1?Math.round(shownScores[i]):t.score))});if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
-function intro(then){const i=ROUND_INFO[keyNow()],d=document.createElement('div');d.id='intro';d.innerHTML=`<p>Runde ${roundIndex+1} von 5</p><h1>${i.title}</h1><p>${['Alle Teams antworten. Richtig gibt 1 Punkt.','30 Sekunden schätzen. Am nächsten dran gibt 4 Punkte, dann 3, 2, 1.','Je früher erkannt, desto mehr Punkte: 5 bis 1.','Bringt alles in die richtige Reihenfolge. Jede richtige Position gibt 1 Punkt.','Setzt mindestens 1 Punkt, gern auch alles. Wer richtig antwortet, teilt sich den Jackpot.'][roundIndex]}</p><button>Los geht's</button>`;d.querySelector('button').onclick=()=>{d.remove();then&&then()};document.body.append(d)}
+function intro(then){const i=ROUND_INFO[keyNow()],d=document.createElement('div');d.id='intro';d.innerHTML=`<p>Runde ${roundIndex+1} von 5</p><h1>${i.title}</h1><p>${['Alle Teams antworten. Richtig gibt 1 Punkt.','30 Sekunden schätzen. Am nächsten dran gibt 4 Punkte, dann 3, 2, 1.','Je früher erkannt, desto mehr Punkte: 5 bis 1. Nur das erste richtige Team punktet.','Bringt alles in die richtige Reihenfolge. Jede richtige Position gibt 1 Punkt.','Setzt mindestens 1 Punkt, gern auch alles. Richtige Teams teilen den Jackpot anteilig nach ihrem Einsatz. Liegt bei Frage 3 niemand richtig, bekommt ihn das führende Team, bei Gleichstand gibt es eine Stechfrage.'][roundIndex]}</p><button>Los geht's</button>`;d.querySelector('button').onclick=()=>{d.remove();then&&then()};document.body.append(d)}
 function leave(){stopTimer();if(currentQuestion)hist[currentQuestion.id]=JSON.parse(JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,eval(k)]))))}
 function enter(){currentQuestion=currentList()[questionIndex];const s=hist[currentQuestion.id];if(s){const c=JSON.parse(JSON.stringify(s));for(const k of KEYS)eval(k+'=c[k]')}else resetRuntime();renderGame();saveNow();const go=()=>{if(keyNow()==='r2')startTimer()};if(!s&&questionIndex===0)intro(go);else go()}
 nextQuestion=()=>{leave();if(++questionIndex>=currentList().length){if(roundIndex>=4){questionIndex--;return finishShow()}roundIndex++;questionIndex=0}enter()};
@@ -545,7 +546,7 @@ renderEditor();
 .r5 input{width:100%;font-size:34px;text-align:center}.r5 button{width:100%;margin-top:8px}
 </style>
 <script>
-ROUND_INFO.r5={title:'ALLES ODER NICHTS',tag:'JACKPOT-RUNDE',hint:'Frage 1 bis 3 werden schwerer. Eine vierte Aufgabe dient als Stechfrage.',points:'Richtige Teams teilen den Jackpot'};
+ROUND_INFO.r5={title:'ALLES ODER NICHTS',tag:'JACKPOT-RUNDE',hint:'Frage 1 bis 3 werden schwerer. Eine vierte Aufgabe dient als Stechfrage.',points:'Richtige Teams teilen den Jackpot nach Einsatz'};
 const r5New=pot=>({phase:'bet',bets:['','','',''],answers:['','','',''],cur:0,conf:[false,false,false,false],ok:[false,false,false,false],gain:[0,0,0,0],pre:[0,0,0,0],tied:[],pot});
 let r5=r5New(0);KEYS.push('r5');
 wrap('resetRuntime',o=>{o();r5=r5New(roundIndex===4?r5.pot:0)});
@@ -558,7 +559,7 @@ function r5Reveal(){if(r5.phase!=='bet')return;if(!teams.every((t,i)=>r5Range(i)
  r5.pre=teams.map(t=>t.score);r5.bets=teams.map((t,i)=>r5Range(i)[1]?Number(r5.bets[i]):0);teams.forEach((t,i)=>{t.score-=r5.bets[i];r5.pot+=r5.bets[i]});r5.phase='open';beep(400,.5);renderGame();saveNow()}
 function r5Ask(){if(r5.phase!=='open')return;r5.phase='frage';timerLeft=30;startTimer();saveNow()}
 function r5Eval(){if(r5.phase!=='frage')return;stopTimer();r5.phase='mark';renderGame();saveNow()}
-function r5Share(list){if(r5.phase==='done'&&r5.gain.some(Boolean))return;if(!list.length||r5.pot<=0)return;r5.gain=[0,0,0,0];const order=[...list].sort((a,b)=>a-b),base=Math.floor(r5.pot/order.length),rest=r5.pot-base*order.length;for(let k=0;k<order.length;k++){const i=order[k],g=base+(k<rest?1:0);r5.gain[i]=g;teams[i].score+=g}r5.pot=0;fireworks();[523,659,784,1047].forEach((f,k)=>setTimeout(()=>beep(f,.3),k*150))}
+function r5Share(list){if(r5.phase==='done'&&r5.gain.some(Boolean))return;if(!list.length||r5.pot<=0)return;r5.gain=[0,0,0,0];const w=i=>Number(r5.bets[i])||1,sum=list.reduce((a,i)=>a+w(i),0),parts=list.map(i=>({i,x:r5.pot*w(i)/sum}));let rest=r5.pot;parts.forEach(p=>{p.g=Math.floor(p.x);rest-=p.g});parts.sort((a,b)=>(b.x-b.g)-(a.x-a.g)||a.i-b.i).forEach(p=>{const g=p.g+(rest>0?(rest--,1):0);r5.gain[p.i]=g;teams[p.i].score+=g});r5.pot=0;fireworks();[523,659,784,1047].forEach((f,k)=>setTimeout(()=>beep(f,.3),k*150))}
 function r5Pick(i){r5.cur=i;renderGame();saveSoon()}
 function r5Answer(letter){const i=r5.cur||0;r5.answers[i]=letter;const next=[0,1,2,3].find(k=>!r5.answers[k]);r5.cur=next===undefined?i:next;renderGame();saveSoon()}
 function r5Pay(){if(r5.phase!=='frage'&&r5.phase!=='mark')return;stopTimer();const right=r1CorrectLetter();if(right)r5.ok=r5.answers.map(a=>!!a&&r1AnswerLetter(a)===right);const win=[0,1,2,3].filter(i=>r5.ok[i]);r5.phase='done';
@@ -579,6 +580,7 @@ function renderR5(){const p=r5.phase,q=currentQuestion,box=$('roundInteraction')
   else{c=`<div class="bet">Einsatz ${r5.bets[i]}</div>`;if(asking&&!correct)c+=`<label class="answer-check"><input type="checkbox" ${r5.ok[i]?'checked':''} onchange="r5.ok[${i}]=this.checked;saveSoon()"> Antwort ist richtig</label>`;if(p==='done'||p==='stech')c+=`<div class="bet">${r5.gain[i]?'+'+r5.gain[i]:r5.ok[i]?'✓':'✗'}</div>`;if(p==='stech'&&r5.tied.includes(i))c+=`<button onclick="r5Tie(${i})">Gewinnt die Stechfrage</button>`}
   return `<div class="team-answer-card"><h4>${esc(t.name)} · ${pt(t.score)}</h4>${c}</div>`}).join('')+'</div>';
  box.innerHTML=h;
+ if(p==='stech'&&questionBank.r5[3]?.answer)addAction('Lösung der Stechfrage zeigen',()=>showSolution('Stechfrage: '+questionBank.r5[3].answer,questionBank.r5[3].explanation),'secondary');
  if(p==='bet')addAction('Einsätze aufdecken',r5Reveal);if(p==='open')addAction('Frage zeigen, 30 Sekunden',r5Ask);
  if(p==='frage'){addAction('Jackpot ausschütten',r5Pay);if(timerLeft>0)addAction(timerHandle?'Timer pausieren':'Timer fortsetzen',toggleTimer,'secondary')}
  if(p==='mark')addAction('Jackpot ausschütten',r5Pay);
@@ -703,6 +705,43 @@ renderScorebar();
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+async function importExcel(e){const file=e.target.files[0];e.target.value='';if(!file)return;
+ if(!window.XLSX)return alert('Excel-Import braucht beim Laden der Seite Internet. Bitte Seite neu laden.');
+ if(ONLINE&&!session){alert('Bitte erst anmelden und danach die Datei noch einmal wählen.');return login()}
+ try{
+  if(ONLINE){await sync();if(!pulled)return alert('Datenbank nicht erreichbar. Bitte noch einmal versuchen.')}
+  const wb=XLSX.read(await file.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets.Fragen||wb.Sheets[wb.SheetNames[0]],{defval:''});
+  const items=[],errors=[];
+  rows.forEach((raw,n)=>{const c={};for(const k in raw)c[k.trim().toLowerCase()]=String(raw[k]).trim();
+   if(!Object.values(c).some(Boolean))return;
+   const no=Number(c.runde),key='r'+no,fail=m=>errors.push('Zeile '+(n+2)+': '+m);
+   if(![1,2,3,4,5].includes(no))return fail('Runde muss 1 bis 5 sein.');
+   if(!c.frage)return fail('Frage fehlt.');
+   const q={prompt:c.frage,explanation:c['erklärung']||''};
+   if(no===2){const v=num(c.antwort);if(!Number.isFinite(v))return fail('Antwort muss eine Zahl sein.');q.answerValue=String(v);q.unit=c.einheit||''}
+   else if(no===4){q.items=(c.ereignisse||'').split(/[;\n]/).map(x=>x.trim()).filter(Boolean);if(q.items.length<3||q.items.length>26)return fail('Mindestens 3 Ereignisse, mit Semikolon getrennt.')}
+   else{q.answer=c.antwort||'';if(!q.answer)return fail('Antwort fehlt.');
+    if(no!==3){const o=['a','b','c','d'].map(l=>c[l]||'');
+     if(o.some(Boolean)){if(!o.every(Boolean))return fail('Bitte alle vier Felder A bis D füllen oder alle leer lassen.');
+      q.options=o.map((x,i)=>L(i)+') '+x).join('\n');currentQuestion=q;const ok=r1CorrectLetter();currentQuestion=null;if(!ok)return fail('Antwort passt zu keiner Option A bis D.')}
+     else q.options=''}}
+   items.push({key,q})});
+  const find=(list,q)=>list.find(x=>String(x.prompt||'').trim().toLowerCase()===q.prompt.toLowerCase());
+  const bank=Object.fromEntries(ROUND_KEYS.map(k=>[k,questionList(k).map(q=>({...q}))]));
+  let added=0,changed=0;
+  for(const{key,q}of items){const old=find(bank[key],q);if(old){Object.assign(old,q);changed++}else{bank[key].push({id:uid(),images:[],...q});added++}}
+  if(bank.r5.length>4)errors.push('Runde 5 hätte '+bank.r5.length+' Fragen. Erlaubt sind 3 plus 1 Stechfrage. Bitte alte im Editor löschen.');
+  if(errors.length)return alert('Nichts importiert.\n\n'+errors.slice(0,12).join('\n'));
+  if(!items.length)return alert('Keine Fragen gefunden.');
+  if(!confirm(added+' neue und '+changed+' aktualisierte Fragen übernehmen?'+(gameInProgress?' Das laufende Spiel wird verworfen.':'')))return;
+  questionBank=bank;hist={};gameInProgress=false;$('resumeBtn').classList.add('hidden');renderEditor();await saveNow();
+  const noPic=bank.r3.filter(q=>!imgs(q).length).length;
+  showToast('Importiert.'+(noPic?' Runde 3: '+noPic+' Bild(er) noch hinzufügen.':''));
+  if(ONLINE)await saveQuiz();
+ }catch(x){alert('Die Datei konnte nicht importiert werden: '+x.message)}}
+</script>
 <script src="host.js"></script>
 </body>
 </html>

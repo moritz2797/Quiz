@@ -13,6 +13,7 @@ function state(){
  const q=currentQuestion,key=keyNow(),intro=$('intro');
  Object.assign(s,{key,round:roundIndex+1,no:questionIndex+1,of:currentList().length,q:$('questionText').textContent,timer:$('timerBox').classList.contains('hidden')?null:timerLeft,letters:!!r1CorrectLetter()});
  s.solution=key==='r2'?fmt(q.answerValue)+' '+(q.unit||''):key==='r4'?(q.items||[]).map((x,i)=>(i+1)+'. '+x).join(' · '):q.answer;
+ if(key==='r5'&&r5.phase==='stech')s.solution=questionBank.r5[3]?.answer||'mündlich';
  s.buttons=intro?["Los geht's"]:[...$('questionActions').querySelectorAll('button')].map(b=>b.textContent);
  if(key==='r1')Object.assign(s,{done:r1Evaluated,val:s.letters?r1Answers:r1Correct});
  if(key==='r2')Object.assign(s,{done:r2Evaluated,val:r2Estimates});
