@@ -108,7 +108,7 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
       </div>
     </div>
     <div class="page" data-page="add">
-    <div class="panel"><h2 class="section-title">📥 Aus Excel importieren</h2><div class="actions"><label class="file-button">Excel-Datei wählen<input type="file" accept=".xlsx,.xls,.csv" onchange="importExcel(event)"></label><a class="file-button" href="quiz-vorlage.xlsx" download>Vorlage herunterladen</a></div></div>
+    <div class="panel"><h2 class="section-title">📥 Aus Excel importieren</h2><div class="actions"><label class="file-button">Excel-Datei wählen<input type="file" accept=".xlsx,.csv" onchange="importExcel(event)"></label><a class="file-button" href="quiz-vorlage.xlsx" download>Vorlage herunterladen</a></div></div>
     <section class="panel" id="editorPanel">
       <div class="editor-head"><div><h2 class="section-title" style="margin-bottom:4px">📝 Fragen-Editor</h2><p class="save-state" role="status"></p></div></div>
       <div class="tabs" id="editorTabs">
@@ -742,23 +742,106 @@ renderScorebar();
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
+async function readSpreadsheetFile(file){
+ const name=file.name||'',lower=name.toLowerCase();
+ const csvText=async()=>{const text=await file.text();
+  const out=[],row=[];let value='',quoted=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+   if(ch==='\"'){if(quoted&&text[i+1]==='\"'){value+='\"';i++}else quoted=!quoted}
+   else if(ch===','&&!quoted){row.push(value);value=''}
+   else if((ch==='\\n'||ch==='\\r')&&!quoted){if(ch==='\\r'&&text[i+1]==='\\n')i++;row.push(value);value='';if(row.some(x=>String(x).trim()))out.push(row);row.length=0}
+   else value+=ch}
+  if(value||row.length){row.push(value);if(row.some(x=>String(x).trim()))out.push(row)}
+  if(!out.length)return [];
+  const headers=out.shift().map((h,i)=>String(h||'Spalte '+(i+1)).trim());
+  return out.map(vals=>Object.fromEntries(headers.map((h,i)=>[h,String(vals[i]??'').trim()])))};
+ if(lower.endsWith('.csv')||file.type==='text/csv')return csvText();
+ if(!lower.endsWith('.xlsx'))throw new Error('Bitte eine .xlsx- oder .csv-Datei wählen. Das alte .xls-Format wird nicht unterstützt.');
+
+ const view=new DataView(await file.arrayBuffer()),bytes=new Uint8Array(view.buffer);
+ let eocd=-1;
+ for(let i=bytes.length-22;i>=0;i--)if(view.getUint32(i,true)==0x06054b50){eocd=i;break}
+ if(eocd<0)throw new Error('Die XLSX-Datei ist beschädigt.');
+ const entryCount=view.getUint16(eocd+10,true),centralOffset=view.getUint32(eocd+16,true);
+ const entries=new Map();
+ let pos=centralOffset;
+ for(let i=0;i<entryCount;i++){
+  if(view.getUint32(pos,true)!==0x02014b50)throw new Error('Die XLSX-Datei konnte nicht gelesen werden.');
+  const method=view.getUint16(pos+10,true),compSize=view.getUint32(pos+20,true),nameLen=view.getUint16(pos+28,true),extraLen=view.getUint16(pos+30,true),commentLen=view.getUint16(pos+32,true),localOffset=view.getUint32(pos+42,true);
+  const name=new TextDecoder().decode(bytes.slice(pos+46,pos+46+nameLen));
+  const localNameLen=view.getUint16(localOffset+26,true),localExtraLen=view.getUint16(localOffset+28,true),dataOffset=localOffset+30+localNameLen+localExtraLen;
+  entries.set(name,{method,data:bytes.slice(dataOffset,dataOffset+compSize)});
+  pos+=46+nameLen+extraLen+commentLen}
+ const unzip=async entry=>{
+  if(entry.method===0)return entry.data;
+  if(entry.method===8){
+   if(!('DecompressionStream'in window))throw new Error('Diese Browser-Version kann komprimierte XLSX-Dateien nicht lesen.');
+   const decompressed=new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+   return new Uint8Array(await new Response(decompressed).arrayBuffer())}
+  throw new Error('Die XLSX-Datei verwendet eine nicht unterstützte Komprimierung.')};
+ const xmlText=async path=>new TextDecoder().decode(await unzip(entries.get(path)));
+ const workbookName='xl/workbook.xml';
+ if(!entries.has(workbookName))throw new Error('Die XLSX-Datei enthält keine Arbeitsmappe.');
+ const doc=new DOMParser(),workbook=doc.parseFromString(await xmlText(workbookName),'application/xml');
+ const sheets=[...workbook.getElementsByTagNameNS('*','sheet')];
+ const sheetIdName=sheets.find(s=>s.getAttribute('name')?.trim().toLowerCase()==='fragen')||sheets[0];
+ if(!sheetIdName)throw new Error('Die XLSX-Datei enthält kein Tabellenblatt.');
+ const relName='xl/_rels/workbook.xml.rels';
+ let sheetPath;
+ if(entries.has(relName)){
+  const rels=doc.parseFromString(await xmlText(relName),'application/xml');
+  const rid=[...sheetIdName.attributes].find(a=>a.name==='r:id'||a.localName==='id')?.value;
+  const rel=[...rels.getElementsByTagNameNS('*','Relationship')].find(r=>r.getAttribute('Id')===rid);
+  if(rel){const target=rel.getAttribute('Target')||'';const clean=target.replace(/^\/+/,'');sheetPath=clean.startsWith('xl/')?clean:'xl/'+clean}}
+ if(!sheetPath){sheetPath='xl/worksheets/sheet'+(sheets.indexOf(sheetIdName)+1)+'.xml'}
+ if(!entries.has(sheetPath))throw new Error('Das Blatt „'+(sheetIdName.getAttribute('name')||'Fragen')+'“ konnte nicht gefunden werden.');
+ const sheet=doc.parseFromString(await xmlText(sheetPath),'application/xml');
+ let shared=[];
+ if(entries.has('xl/sharedStrings.xml')){
+  const ss=doc.parseFromString(await xmlText('xl/sharedStrings.xml'),'application/xml');
+  shared=[...ss.getElementsByTagNameNS('*','si')].map(si=>[...si.getElementsByTagNameNS('*','t')].map(t=>t.textContent||'').join(''))}
+ const rows=[...sheet.getElementsByTagNameNS('*','row')].map(row=>{
+  const vals={};
+  for(const cell of row.getElementsByTagNameNS('*','c')){
+   const ref=cell.getAttribute('r')||'',col=ref.replace(/\d+/g,'');
+   let name=col;let index=0;if(name)for(const ch of name.toUpperCase())index=index*26+(ch.charCodeAt(0)-64);
+   const val=cell.getAttribute('t'),v=cell.getElementsByTagNameNS('*','v')[0]?.textContent||'',text=cell.getElementsByTagNameNS('*','t').length?[...cell.getElementsByTagNameNS('*','t')].map(t=>t.textContent||'').join(''):'';
+   vals[index-1]=val==='s'?shared[Number(v)]??'':val==='inlineStr'?text:(v||'')}
+  const max=Math.max(-1,...Object.keys(vals).map(Number));const out=[];for(let i=0;i<=max;i++)out[i]=String(vals[i]??'').trim();return out});
+ if(!rows.length)return [];
+ const headers=rows.shift().map((h,i)=>String(h||'Spalte '+(i+1)).trim());
+ return rows.filter(row=>row.some(x=>String(x).trim())).map(row=>Object.fromEntries(headers.map((h,i)=>[h,String(row[i]??'').trim()])))};
+
 async function importExcel(e){const file=e.target.files[0];e.target.value='';if(!file)return;
- if(!window.XLSX)return alert('Excel-Import braucht beim Laden der Seite Internet. Bitte Seite neu laden.');
- if(ONLINE&&!session){alert('Bitte erst anmelden und danach die Datei noch einmal wählen.');return login()}
  try{
-  if(ONLINE){await sync();if(!pulled)return alert((lastSyncError?'Datenbank nicht erreichbar: '+lastSyncError:'Datenbank nicht erreichbar')+'. Bitte noch einmal versuchen.')}
-  const wb=XLSX.read(await file.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets.Fragen||wb.Sheets[wb.SheetNames[0]],{defval:''});
+  if(ONLINE&&session){await sync();if(!pulled)return alert((lastSyncError?'Datenbank nicht erreichbar: '+lastSyncError:'Datenbank nicht erreichbar')+'. Bitte noch einmal versuchen.')}
+  const rawRows=await readSpreadsheetFile(file);
+  if(!rawRows.length)return alert('Im Blatt „Fragen“ wurden keine Zeilen gefunden.');
+  const aliases={
+   runde:['runde','round','runde nr','rundennummer'],
+   frage:['frage','aufgabe','prompt','question','fragenstellung','aufgabenstellung'],
+   antwort:['antwort','loesung','lösung','answer','solution','richtige antwort'],
+   a:['a'],b:['b'],c:['c'],d:['d'],
+   einheit:['einheit','unit','einheiten'],
+   ereignisse:['ereignisse','items','reihenfolge','sortierung','events'],
+   erklarung:['erklarung','erklärung','explanation','zusatzinfo','zusatz']
+  };
+  const normalizeHeader=v=>String(v??'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+  const headerMap={};
+  for(const[field,names]of Object.entries(aliases))headerMap[field]=names.map(normalizeHeader);
+  const fieldFor=header=>{const name=normalizeHeader(header);return Object.keys(headerMap).find(field=>headerMap[field].includes(name))};
+  const rows=rawRows.map(raw=>{const c={};for(const[header,value]of Object.entries(raw)){const field=fieldFor(header);if(field)c[field]=String(value??'').trim()}return c});
   const items=[],errors=[];
-  rows.forEach((raw,n)=>{const c={};for(const k in raw)c[k.trim().toLowerCase()]=String(raw[k]).trim();
+  rows.forEach((c,n)=>{
    if(!Object.values(c).some(Boolean))return;
-   const no=Number(c.runde),key='r'+no,fail=m=>errors.push('Zeile '+(n+2)+': '+m);
+   const roundMatch=String(c.runde||'').match(/\d+/);
+   const no=roundMatch?Number(roundMatch[0]):NaN,key='r'+no,fail=m=>errors.push('Zeile '+(n+2)+': '+m);
    if(![1,2,3,4,5].includes(no))return fail('Runde muss 1 bis 5 sein.');
    if(!c.frage)return fail('Frage fehlt.');
-   const q={prompt:c.frage,explanation:c['erklärung']||''};
+   const q={prompt:c.frage,explanation:c.erklarung||''};
    if(no===2){const v=num(c.antwort);if(!Number.isFinite(v))return fail('Antwort muss eine Zahl sein.');q.answerValue=String(v);q.unit=c.einheit||''}
-   else if(no===4){q.items=(c.ereignisse||'').split(/[;\n]/).map(x=>x.trim()).filter(Boolean);if(q.items.length<3||q.items.length>7)return fail('3 bis 7 Ereignisse, mit Semikolon getrennt.')}
+   else if(no===4){q.items=(c.ereignisse||'').split(/[;\n|]/).map(x=>x.trim()).filter(Boolean);if(q.items.length<3||q.items.length>7)return fail('3 bis 7 Ereignisse, mit Semikolon oder Zeilenumbruch getrennt.')}
    else{q.answer=c.antwort||'';if(!q.answer)return fail('Antwort fehlt.');
     if(no!==3){const o=['a','b','c','d'].map(l=>c[l]||'');
      if(o.some(Boolean)){if(!o.every(Boolean))return fail('Bitte alle vier Felder A bis D füllen oder alle leer lassen.');
@@ -776,7 +859,7 @@ async function importExcel(e){const file=e.target.files[0];e.target.value='';if(
   questionBank=bank;hist={};gameInProgress=false;$('resumeBtn').classList.add('hidden');renderEditor();await saveNow();
   const noPic=bank.r3.filter(q=>!imgs(q).length).length;
   showToast('Importiert.'+(noPic?' Runde 3: '+noPic+' Bild(er) noch hinzufügen.':''));
-  if(ONLINE)await saveQuiz();
+  if(ONLINE&&session)await saveQuiz();
  }catch(x){alert('Die Datei konnte nicht importiert werden: '+x.message)}}
 </script>
 <script src="host.js"></script>
