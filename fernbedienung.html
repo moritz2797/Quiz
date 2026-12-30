@@ -5,8 +5,10 @@ button,input{font:inherit;border-radius:10px;border:1px solid #333a46;background
 button.on,.main{background:#ffc93c;color:#111;border-color:#ffc93c;font-weight:700}button:disabled{opacity:.4}
 .row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}.team{border-left:5px solid var(--c);padding-left:10px;margin:14px 0}
 .sol{background:#14291f;border-radius:10px;padding:10px}small{color:#9aa3b2}#msg{color:#ffc93c;min-height:1.4em}
+#bar{position:sticky;top:0;z-index:5;background:#0f1115;padding:6px 0}#scores{display:flex;gap:6px;margin-top:4px}#scores b{flex:1;text-align:center;border-top:4px solid var(--c);font-size:13px;overflow:hidden;white-space:nowrap}
+button{touch-action:manipulation}
 </style></head><body>
-<small id="status">Verbinde …</small><div id="msg"></div>
+<div id="bar"><small id="status">Verbinde …</small><div id="scores"></div></div><div id="msg"></div>
 <form id="login" hidden><div class="row"><input id="mail" type="email" placeholder="E-Mail" required></div><div class="row"><input id="pw" type="password" placeholder="Passwort" required></div><div class="row"><button class="main">Anmelden</button></div></form>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -14,30 +16,34 @@ button.on,.main{background:#ffc93c;color:#111;border-color:#ffc93c;font-weight:7
 const cl=supabase.createClient('https://brlwqzyorgfotbpxzgca.supabase.co','sb_publishable_z3LHZDCZ_gzxqZcIJs8OoQ_77DPrEqq',{auth:{storageKey:'remote'}});
 const $=id=>document.getElementById(id),C=['#5de1e6','#ff78ae','#8ee36b','#b69cff'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let ch,S,seen=0,old='',draft={};
+let ch,S,seen=0,old='',draft={},lastTap='',lastAt=0,joined=0;
 const send=p=>ch.send({type:'broadcast',event:'cmd',payload:{k:S&&S.k,qid:S&&S.qid,...p}});
-const b=(label,cmd,cls='')=>`<button class="${cls}" data-c='${esc(JSON.stringify(cmd))}'>${esc(label)}</button>`;
+const b=(label,cmd,cls='',off=false)=>`<button ${off?'disabled':''} class="${cls}" data-c='${esc(JSON.stringify(cmd))}'>${esc(label)}</button>`;
 function field(i,val,ph,mode){const id=S.qid+S.key+(S.phase||'')+i;return `<div class="row"><input data-i="${i}" data-d="${esc(id)}" inputmode="${mode}" autocapitalize="characters" autocomplete="off" placeholder="${ph}" value="${esc(draft[id]??val)}">${S.key==='r2'?'':`<button style="flex:0 0 70px" data-send="${i}" data-from="${esc(id)}">OK</button>`}</div>${val&&val!=='keine'?'<small>✓ übernommen: '+esc(val)+'</small>':''}`}
 function flush(){document.querySelectorAll('#app input[data-d]').forEach(x=>{if(draft[x.dataset.d]!==undefined)send({t:'set',i:+x.dataset.i,v:draft[x.dataset.d]})})}
 function entry(i){
  const v=S.val[i],k=S.key,set=x=>({t:'set',i,v:x});
  const choice=()=>S.letters?'<div class="row">'+['A','B','C','D'].map(l=>b(l,set(l),v===l?'on':'')).join('')+'</div>':'<div class="row">'+b(v?'✓ richtig':'als richtig markieren',set(!v),v?'on':'')+'</div>';
  if(k==='r3')return S.done?'':'<div class="row">'+b(v?'✓ Punkte vergeben':'Punkte geben',set(true),v?'on':'')+'</div>';
- if(k==='r5'){if(S.phase==='bet')return field(i,v,'Einsatz','numeric');if(S.phase==='frage'||S.phase==='mark')return choice();if(S.phase==='stech'&&S.tied.includes(i))return '<div class="row">'+b('Gewinnt Stechfrage',set(true))+'</div>';return ''}
+ if(k==='r5'){if(S.phase==='bet')return field(i,v,'Einsatz','numeric');if(S.phase==='frage'||S.phase==='mark'&&!S.letters)return choice();if(S.phase==='mark')return '<small>🔒 '+esc(v||'keine Antwort')+'</small>';if(S.phase==='stech'&&S.tied.includes(i))return '<div class="row">'+b('Gewinnt Stechfrage',set(true))+'</div>';return ''}
  if(S.done)return '';
  if(k==='r1')return choice();
  if(k==='r2')return field(i,v,'Schätzung','text');
- return S.open?field(i,v==='keine'?'':v,v==='keine'?'keine Abgabe':'z. B. CADB','text')+'<div class="row">'+b('Keine Abgabe',set('keine'),v==='keine'?'on':'')+'</div>':''}
+ const id=S.qid+S.key+(S.phase||'')+i,d=draft[id]??(v==='keine'?'':v),taps='<div class="row" style="gap:4px">'+[...Array(S.n||0).keys()].map(k=>{const l=String.fromCharCode(65+k);return `<button style="padding:12px 0" data-add="${l}" data-from="${esc(id)}" ${d.includes(l)?'disabled':''}>${l}</button>`}).join('')+`<button style="padding:12px 0" data-add="" data-from="${esc(id)}">⌫</button></div>`;
+ return S.open?field(i,v==='keine'?'':v,v==='keine'?'keine Abgabe':'Buchstaben antippen','text')+taps+'<div class="row">'+b('Keine Abgabe',set('keine'),v==='keine'?'on':'')+'</div>':''}
 function draw(){
  const playing=S.view==='game';
  let h=playing?`<small>Runde ${S.round} · Frage ${S.no}/${S.of} <span id="timer"></span></small><h3>${esc(S.q)}</h3><div class="sol">Lösung: ${esc(S.solution)}</div>`:'<p>Starte das Quiz am Laptop.</p>';
  h+=S.teams.map((t,i)=>`<div class="team" style="--c:${C[i]}"><div class="row" style="align-items:center"><b style="flex:3">${esc(t.n)} · ${t.p}</b>${b('−',{t:'score',i,d:-1})}${b('+',{t:'score',i,d:1})}</div>${playing?entry(i):''}</div>`).join('');
  if(playing&&S.key==='r2'&&!S.done)h+='<div class="row"><button class="main" data-all>OK für alle</button></div>';
- if(playing)h+=S.buttons.map((l,i)=>'<div class="row">'+b(l,{t:'btn',i},i?'':'main')+'</div>').join('')+'<div class="row">'+b('← Zurück',{t:'prev'})+b('↶ Rückgängig',{t:'undo'})+b('Weiter →',{t:'next'})+'</div>';
+ if(playing)h+=S.buttons.map((l,i)=>'<div class="row">'+b(l,{t:'btn',i},i?'':'main')+'</div>').join('')+'<div class="row">'+b('← Zurück',{t:'prev'},'',!S.canPrev)+b('↶ Rückgängig',{t:'undo'})+b('Weiter →',{t:'next'},'',!S.canNext)+'</div>';
+ $('scores').innerHTML=S.teams.map((t,i)=>`<b style="--c:${C[i]}">${esc(t.n)}<br>${t.p}</b>`).join('');
  $('app').innerHTML=h+'<div class="row">'+b(S.music?'Musik stoppen':'Musik starten',{t:'music'})+'</div>'}
 $('app').addEventListener('focusout',()=>setTimeout(()=>{const j=JSON.stringify({...S,timer:0});if(j!==old&&!document.activeElement.dataset.d){old=j;draw()}},300));
 $('app').oninput=e=>{if(e.target.dataset.d)draft[e.target.dataset.d]=e.target.value};
 $('app').onclick=e=>{const x=e.target.closest('button');if(!x)return;$('msg').textContent='';
+ if(x.dataset.add!==undefined){const id=x.dataset.from,c=draft[id]??(x.closest('.team').querySelector('input').value);draft[id]=x.dataset.add?c+x.dataset.add:c.slice(0,-1);draw();return}
+ const tap=x.dataset.c||x.dataset.send;if(tap&&tap===lastTap&&Date.now()-lastAt<700)return;lastTap=tap;lastAt=Date.now();
  if(x.hasAttribute('data-all')){document.activeElement.blur();flush();return}
  if(x.dataset.send){const id=x.dataset.from,v=draft[id];if(v!==undefined){send({t:'set',i:+x.dataset.send,v})}document.activeElement.blur();return}
  const c=JSON.parse(x.dataset.c);if(c.t==='undo')draft={};if(c.t==='btn'&&S.key==='r2'&&!S.done)flush();
@@ -46,11 +52,12 @@ async function start(){
  const{data:{session}}=await cl.auth.getSession();$('login').hidden=!!session;
  if(!session){$('status').textContent='Bitte anmelden';return}
  await cl.realtime.setAuth(session.access_token);
- ch=cl.channel('quiz',{config:{private:true}});
+ const join=()=>{if(ch)cl.removeChannel(ch);joined=Date.now();ch=cl.channel('quiz',{config:{private:true}});
  ch.on('broadcast',{event:'state'},({payload})=>{S=payload;seen=Date.now();const j=JSON.stringify({...S,timer:0});if(j!==old){const f=document.activeElement;if(!(f&&f.dataset.d&&f.dataset.d.startsWith(S.qid+S.key+(S.phase||'')))){old=j;draw()}}if($('timer'))$('timer').textContent=S.timer===null?'':'· ⏱ '+S.timer})
  .on('broadcast',{event:'toast'},({payload})=>$('msg').textContent=payload.m)
- .subscribe(s=>{if(s==='SUBSCRIBED')send({t:'hello'})});
- setInterval(()=>{send({t:'ping'});const live=Date.now()-seen<8000;$('status').textContent=live?'🟢 Verbunden':'🔴 Laptop antwortet nicht';if(!live||S.view!=='game')send({t:'hello'})},4000)}
+ .subscribe(s=>{if(s==='SUBSCRIBED')send({t:'hello'})})};join();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)send({t:'hello'})});
+ setInterval(()=>{send({t:'ping'});const live=Date.now()-seen<8000;$('app').style.opacity=live?1:.5;$('status').textContent=live?'🟢 Verbunden':'🔴 Laptop antwortet nicht';if(!live&&Date.now()-Math.max(seen,joined)>15000)join();if(!live||!S||S.view!=='game')send({t:'hello'})},4000)}
 $('login').onsubmit=async e=>{e.preventDefault();const{error}=await cl.auth.signInWithPassword({email:$('mail').value,password:$('pw').value});if(error)$('status').textContent='Anmeldung fehlgeschlagen';else start()};
 start();
 </script></body></html>

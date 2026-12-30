@@ -14,6 +14,7 @@ function state(){
  Object.assign(s,{key,round:roundIndex+1,no:questionIndex+1,of:currentList().length,q:$('questionText').textContent,timer:$('timerBox').classList.contains('hidden')?null:timerLeft,letters:!!r1CorrectLetter()});
  s.solution=key==='r2'?fmt(q.answerValue)+' '+(q.unit||''):key==='r4'?(q.items||[]).map((x,i)=>(i+1)+'. '+x).join(' · '):q.answer;
  if(key==='r5'&&r5.phase==='stech')s.solution=questionBank.r5[3]?.answer||'mündlich';
+ s.n=(q.items||[]).length;s.canPrev=!intro&&roundIndex!==4&&!!(roundIndex||questionIndex);s.canNext=!intro&&(roundIndex!==4||r5.phase==='done');
  s.buttons=intro?["Los geht's"]:[...$('questionActions').querySelectorAll('button')].map(b=>b.textContent);
  if(key==='r1')Object.assign(s,{done:r1Evaluated,val:s.letters?r1Answers:r1Correct});
  if(key==='r2')Object.assign(s,{done:r2Evaluated,val:r2Estimates});
@@ -57,6 +58,6 @@ async function connect(){
  await cl.realtime.setAuth(session.access);
  if(ch)return;
  ch=cl.channel('quiz',{config:{private:true}});
- ch.on('broadcast',{event:'cmd'},m=>run(m.payload)).subscribe(st=>{ok=st==='SUBSCRIBED';if(ok){send(true);toast('📱 Fernbedienung bereit')}})}
+ ch.on('broadcast',{event:'cmd'},m=>run(m.payload)).subscribe(st=>{ok=st==='SUBSCRIBED';if(ok){send(true);toast('📱 Fernbedienung bereit')}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){cl.removeChannel(ch);ch=null}})}
 connect();setInterval(connect,20000);setInterval(()=>send(),500);
 })();
