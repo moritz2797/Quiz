@@ -247,7 +247,7 @@ $('questionList').addEventListener('change',e=>{const el=e.target;if(el.type==='
 
 function validateQuestionBank(){for(const key of ROUND_KEYS){if(!questionBank[key]?.length){alert('Bitte lege mindestens eine Aufgabe für Runde '+(ROUND_KEYS.indexOf(key)+1)+' an.');switchEditorTab(key);toggleEditor(true);return false}}
  for(const [i,q] of questionBank.r1.entries()){if(!q.prompt?.trim()||!q.answer?.trim()){alert('Runde 1, Aufgabe '+(i+1)+': Bitte Frage und richtige Antwort eintragen.');switchEditorTab('r1');toggleEditor(true);return false}}
- for(const [i,q] of [...questionBank.r1,...questionBank.r5.slice(0,3)].entries()){currentQuestion=q;const bad=r1Options().length&&!r1CorrectLetter();currentQuestion=null;if(bad){alert((i<questionBank.r1.length?'Runde 1, Aufgabe '+(i+1):'Runde 5, Frage '+(i-questionBank.r1.length+1))+': Die richtige Antwort passt zu keiner der Antworten A bis D.');switchEditorTab('r1');toggleEditor(true);return false}}
+ for(const [i,q] of [...questionBank.r1,...questionBank.r5.slice(0,3)].entries()){currentQuestion=q;const bad=r1Options().length&&!r1CorrectLetter();currentQuestion=null;if(bad){const key=i<questionBank.r1.length?'r1':'r5';alert((key==='r1'?'Runde 1, Aufgabe '+(i+1):'Runde 5, Frage '+(i-questionBank.r1.length+1))+': Die richtige Antwort passt zu keiner der Antworten A bis D.');switchEditorTab(key);toggleEditor(true);return false}}
  for(const [i,q] of questionBank.r2.entries()){if(!q.prompt?.trim()||q.answerValue===''||!Number.isFinite(Number(q.answerValue))){alert('Runde 2, Aufgabe '+(i+1)+': Bitte Frage und gültigen Zahlenwert eintragen.');switchEditorTab('r2');toggleEditor(true);return false}}
  for(const [i,q] of questionBank.r3.entries()){if(!q.prompt?.trim()||!q.answer?.trim()||!imgs(q).length){alert('Runde 3, Aufgabe '+(i+1)+': Bitte Aufgabenstellung, Lösung und Bild eintragen.');switchEditorTab('r3');toggleEditor(true);return false}}
  for(const [i,q] of questionBank.r4.entries()){if(!q.prompt?.trim()||(q.items||[]).filter(x=>x.trim()).length<3||q.items.length>7){alert('Runde 4, Aufgabe '+(i+1)+': Bitte Aufgabenstellung und 3 bis 7 Ereignisse eintragen.');switchEditorTab('r4');toggleEditor(true);return false}}
@@ -600,7 +600,7 @@ function renderR5(){const p=r5.phase,q=currentQuestion,box=$('roundInteraction')
  if(p==='stech'&&questionBank.r5[3]?.answer)addAction('Lösung der Stechfrage zeigen',()=>showSolution('Stechfrage: '+questionBank.r5[3].answer,questionBank.r5[3].explanation),'secondary');
  if(p==='bet')addAction('Einsätze aufdecken',r5Reveal);if(p==='open')addAction('Frage zeigen',r5Ask);
  if(p==='frage'||p==='mark')addAction('Punkte auswerten',r5Pay);
- if(p==='done'&&r5.phase==='done'&&!r5.tied.length){showSolution('Richtige Antwort: '+q.answer,q.explanation||'');addAction(questionIndex<2?'Nächste Frage':'Zur Siegerehrung',nextQuestion)}
+ if(p==='done'&&r5.phase==='done'&&(!r5.tied.length||r5.winner>=0)){showSolution('Richtige Antwort: '+q.answer,q.explanation||'');addAction(questionIndex<2?'Nächste Frage':'Zur Siegerehrung',nextQuestion)}
  if(p==='stech'){$('feedback').innerHTML=`<div class="reveal"><h3>Stechfrage läuft</h3><p>Nur die punktgleichen führenden Teams nehmen teil.</p></div>`}}
 wrap('nextQuestion',o=>{if(roundIndex===4){if(r5.phase!=='done')return showToast('Erst diese Frage auswerten.');if(questionIndex>=2)return finishShow()}o()});
 for(const n of ['r5Confirm','r5Reveal','r5Eval','r5Pay','r5Tie'])wrap(n,(o,...a)=>{o(...a);setTimeout(()=>beep(1100,.25),180)});
@@ -765,7 +765,7 @@ async function importExcel(e){const file=e.target.files[0];e.target.value='';if(
 body.tv:not(.ctrl) :is(.top,#questionActions,#questionPanel~*,.fix,.hint,.r1-team-picker,.team-answer,.answer-check,.answer-team-button:not(.awarded),.sort-controls,.r5 button,.r5 input){display:none!important}
 body.tv:not(.ctrl) .tvstat{display:block}
 body.tv:not(.ctrl) :is(.r1-option,.sortable-item){pointer-events:none;opacity:1}
-body.tv:not(.ctrl) #intro button{display:none}
+body.tv:not(.ctrl) #intro button{display:inline-block}
 .qr{background:#fff;padding:10px;border-radius:12px;margin-top:16px}.qr+p{font-size:16px!important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
