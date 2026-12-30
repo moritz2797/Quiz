@@ -40,6 +40,7 @@ function set(i,v){
   else if(r5.phase==='frage'||r5.phase==='mark'){if(r1CorrectLetter()){r5.cur=i;r5Answer(v)}else{r5.ok[i]=!!v;renderGame()}}}
  saveSoon()}
 function run(c){
+ remoteSeenAt=Date.now();if(typeof updateEmergencyNav==='function')updateEmergencyNav();
  if(!document.body.dataset.phone){document.body.dataset.phone=1;document.body.classList.add('fern');dispatchEvent(new Event('resize'))}
  if(c.t==='hello')return send(true);
  if(c.t==='music')toggleMusic();
