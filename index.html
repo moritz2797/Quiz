@@ -348,7 +348,7 @@ async function boot(){renderTeamSetup();renderEditor();const saved=await readSav
 const ONLINE=location.protocol.startsWith('http'),CHUNK=4*1024*1024,MAX_FILE=60*1024*1024;
 const FILE_ID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const files=new Map(),blobs=new Map(),urls=new Map(); // files: id → {id,kind,name,type,size,up}
-let synced={},youtube='',youtubeDirty=false,pulled=false,syncing=false,again=false,syncHandle=null,retryHandle=null;
+let synced={},youtube='',youtubeDirty=false,pulled=false,syncing=false,again=false,syncHandle=null,retryHandle=null,lastSyncError='';
 
 const src=s=>urls.get(s)||(FILE_ID.test(s)?'/api/files/'+s+'/0':s);
 const mb=n=>(n/1048576).toLocaleString('de-DE',{maximumFractionDigits:1})+' MB';
@@ -425,13 +425,17 @@ function saveState(message,cls='',link){document.querySelectorAll('.save-state')
 const SB='https://brlwqzyorgfotbpxzgca.supabase.co',SBKEY='sb_publishable_z3LHZDCZ_gzxqZcIJs8OoQ_77DPrEqq';
 let session=null;try{session=JSON.parse(localStorage.getItem('quizSession'))}catch(e){}
 const authError=()=>Object.assign(new Error('Anmeldung nötig'),{auth:true});
-async function token(grant,body){const r=await fetch(SB+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:SBKEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+async function token(grant,body){let r;
+ try{r=await fetch(SB+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:SBKEY,'Content-Type':'application/json'},body:JSON.stringify(body)})}
+ catch(e){throw new Error('Datenbank nicht erreichbar (Netzwerk/DNS)')}
  if(!r.ok){if(r.status>=500||r.status===429)throw new Error('Server nicht erreichbar');throw authError()}
  const d=await r.json();session={access:d.access_token,refresh:d.refresh_token,until:Date.now()+(d.expires_in-60)*1000};try{localStorage.setItem('quizSession',JSON.stringify(session))}catch(e){}}
 let refreshing=null;
 async function sb(path,{method='GET',body,headers={}}={}){if(!session)throw authError();
  if(Date.now()>session.until){refreshing=refreshing||token('refresh_token',{refresh_token:session.refresh}).finally(()=>refreshing=null);await refreshing}
- const raw=body instanceof Blob,r=await fetch(SB+'/'+path,{method,cache:'no-store',headers:{apikey:SBKEY,Authorization:'Bearer '+session.access,...(body?{'Content-Type':raw?'application/octet-stream':'application/json'}:{}),...headers},body:raw?body:body&&JSON.stringify(body)});
+ const raw=body instanceof Blob;let r;
+ try{r=await fetch(SB+'/'+path,{method,cache:'no-store',headers:{apikey:SBKEY,Authorization:'Bearer '+session.access,...(body?{'Content-Type':raw?'application/octet-stream':'application/json'}:{}),...headers},body:raw?body:body&&JSON.stringify(body)})}
+ catch(e){throw new Error('Datenbank nicht erreichbar (Netzwerk/DNS)')}
  if(r.status===401){session=null;throw authError()}
  if(!r.ok)throw new Error('Serverfehler '+r.status);return r}
 const upsert=(table,rows)=>sb('rest/v1/'+table,{method:'POST',body:rows,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
@@ -470,8 +474,8 @@ async function pushFile(f){const blob=await fileBlob(f.id).catch(()=>null);if(!b
  if(!wanted(f))await api('DELETE','files/'+f.id);await saveLocal();renderTracks()}
 function syncSoon(){if(!ONLINE||retryHandle)return;if(dirty())saveState('Speichert …');clearTimeout(syncHandle);syncHandle=setTimeout(sync,600)}
 async function sync(){if(!ONLINE)return;if(syncing){again=true;return}clearTimeout(retryHandle);retryHandle=null;if(pulled&&!dirty())return saveState('✓ Online gespeichert','ok');syncing=true;
- try{do{again=false;if(!pulled)await pull();await pushQuestions();let f;while((f=pendingFiles()[0])){await pushFile(f);await pushQuestions()}}while(again||dirty());saveState('✓ Online gespeichert','ok')}
- catch(e){if(e.auth)saveState('⚠ Nur auf diesem Gerät gespeichert. Zum Online-Speichern:','warn','Anmelden');else saveState('⚠ Nur auf diesem Gerät gespeichert ('+e.message+'). Neuer Versuch folgt automatisch.','warn');retryHandle=setTimeout(sync,15000)}
+ try{do{again=false;if(!pulled)await pull();await pushQuestions();let f;while((f=pendingFiles()[0])){await pushFile(f);await pushQuestions()}}while(again||dirty());lastSyncError='';saveState('✓ Online gespeichert','ok')}
+ catch(e){lastSyncError=e.message||String(e);if(e.auth)saveState('⚠ Nur auf diesem Gerät gespeichert. Zum Online-Speichern:','warn','Anmelden');else saveState('⚠ Nur auf diesem Gerät gespeichert ('+lastSyncError+'). Neuer Versuch folgt automatisch.','warn');retryHandle=setTimeout(sync,15000)}
  finally{syncing=false}}
 addEventListener('online',()=>sync());
 async function saveQuiz(){
@@ -743,7 +747,7 @@ async function importExcel(e){const file=e.target.files[0];e.target.value='';if(
  if(!window.XLSX)return alert('Excel-Import braucht beim Laden der Seite Internet. Bitte Seite neu laden.');
  if(ONLINE&&!session){alert('Bitte erst anmelden und danach die Datei noch einmal wählen.');return login()}
  try{
-  if(ONLINE){await sync();if(!pulled)return alert('Datenbank nicht erreichbar. Bitte noch einmal versuchen.')}
+  if(ONLINE){await sync();if(!pulled)return alert((lastSyncError?'Datenbank nicht erreichbar: '+lastSyncError:'Datenbank nicht erreichbar')+'. Bitte noch einmal versuchen.')}
   const wb=XLSX.read(await file.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets.Fragen||wb.Sheets[wb.SheetNames[0]],{defval:''});
   const items=[],errors=[];
   rows.forEach((raw,n)=>{const c={};for(const k in raw)c[k.trim().toLowerCase()]=String(raw[k]).trim();
