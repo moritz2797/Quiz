@@ -150,6 +150,7 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
     <div class="scorebar" id="scorebar"></div>
     <div class="gamehead">
       <div><div class="round-label" id="roundLabel">RUNDE 1 VON 5</div><h2 id="roundTitle">Das klassische Quiz</h2><div class="muted" id="questionCounter">Frage 1</div></div>
+      <button class="secondary small fs-btn" onclick="toggleFullscreen()">⛶ Vollbild</button>
     </div>
     <div class="progress"><div id="progressFill"></div></div>
     <div class="panel" id="questionPanel">
@@ -229,7 +230,7 @@ function uid(){return 'q'+Date.now().toString(36)+Math.random().toString(36).sli
 function showToast(message){$('toast').textContent=message;$('toast').style.display='block';clearTimeout(showToast.handle);showToast.handle=setTimeout(()=>$('toast').style.display='none',2600)}
 function beep(freq=650,duration=.11){if(!soundOn)return;try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume();const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;o.frequency.value=freq;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.065,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.start();o.stop(t+duration)}catch(e){}}
 function toggleSound(){soundOn=!soundOn;$('soundBtn').textContent=soundOn?'🔊 Sound an':'🔇 Sound aus'}
-function toggleFullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()}
+function toggleFullscreen(){const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen)?.call(d);else{const request=el.requestFullscreen||el.webkitRequestFullscreen;if(request)request.call(el);else showToast('Vollbild wird von diesem Browser nicht unterstützt.')}}
 
 // Persistenz: IndexedDB speichert auch hochgeladene Bilder. LocalStorage dient als einfacher Rückfall.
 let dbPromise;
@@ -586,12 +587,20 @@ function fireworks(){const c=document.createElement('canvas');c.id='fw';c.width=
 wrap('finishShow',o=>{o();const s=teams.map((t,i)=>({t,i})).sort((a,b)=>b.t.score-a.t.score),rank=x=>s.findIndex(y=>y.t.score===x.t.score)+1,places=s.length>2?[1,0,2]:[1,0];$('finalRanking').insertAdjacentHTML('afterbegin','<div class="podium">'+places.map(i=>`<div style="height:${[230,180,140][rank(s[i])-1]||120}px"><span class="podium-tok" style="--tc:${['#5de1e6','#ff78ae','#8ee36b','#b69cff'][s[i].i]}">${teamTokenSvg(s[i].t,s[i].i,'tok tok-lg')}</span><span>${rank(s[i])}. ${esc(s[i].t.name)}</span><span>${pt(s[i].t.score)}</span></div>`).join('')+'</div>');fireworks();[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3),i*220))});
 // Größter Zoom, bei dem der Inhalt noch passt. Gemessen wird nach jedem Schritt, weil sich beim Zoomen der Umbruch ändert.
 function zoomToFit(el,max,fits){el.style.zoom=max;if(fits())return;let lo=.2,hi=max;for(let i=0;i<8;i++){const z=(lo+hi)/2;el.style.zoom=z;if(fits())lo=z;else hi=z}el.style.zoom=lo}
-function fit(){const w=document.querySelector('.wrap'),on=view==='game',show=view!=='setup'&&innerWidth>600;document.body.classList.toggle('tv',on);w.style.zoom=1;w.style.removeProperty('--fs');w.style.maxWidth=on?'none':'';
+// Der Spielbildschirm ist ein festes Raster ohne CSS-Zoom (den rechnet Safari anders). Angepasst wird nur die Schriftgröße.
+function fit(){const w=document.querySelector('.wrap'),on=view==='game',screen=on&&innerWidth>600&&innerWidth>innerHeight&&!document.body.classList.contains('ctrl');
+ document.body.classList.toggle('tv',on);document.body.classList.toggle('screen',screen);document.body.classList.toggle('finale',view==='winner'&&innerWidth>600&&innerWidth>innerHeight);w.style.transform=w.style.marginBottom='';
  const intro=$('intro');if(intro){intro.style.zoom=1;if(innerWidth>600)zoomToFit(intro,1,()=>intro.scrollHeight<=intro.clientHeight+1)}
- if(!show)return;const fits=()=>w.getBoundingClientRect().height<=innerHeight+1;
- // Erst Texte und Bilder verkleinern, erst danach die ganze Seite.
- for(let fs=95;fs>=60&&!fits();fs-=5)w.style.setProperty('--fs',fs/100);
- zoomToFit(w,on?1.4:1,fits)}
+ if(screen){fitPanel();return}
+ if(view!=='winner'||innerWidth<=600)return;
+ const h=w.offsetHeight,k=Math.min(1,innerHeight/h);if(k<1){w.style.transformOrigin='50% 0';w.style.transform=`scale(${k})`;w.style.marginBottom=-h*(1-k)+'px'}}
+function fitPanel(){const p=$('questionPanel'),img=p.querySelector('.support-image'),ratio=img&&(img.naturalWidth?img.naturalWidth/img.naturalHeight:img.width/img.height)||1.33;
+ const max=innerHeight*.042,fits=u=>{p.style.setProperty('--u',u+'px');return p.scrollHeight<=p.clientHeight+1&&p.scrollWidth<=p.clientWidth+1};
+ const largest=()=>{if(fits(max))return max;let lo=8,hi=max;for(let i=0;i<9;i++){const u=(lo+hi)/2;if(fits(u))lo=u;else hi=u}fits(lo);return lo};
+ // Hochformat-Bilder bekommen eine schmalere Spalte. Wird die Schrift zu klein, gibt das Bild Platz an den Text ab.
+ let col=Math.min(p.clientWidth*.56,Math.max(p.clientWidth*.36,p.clientHeight*.88*ratio));
+ p.style.setProperty('--imgcol',Math.round(col)+'px');
+ while(largest()<innerHeight*.026&&col>p.clientWidth*.42){col-=p.clientWidth*.04;p.style.setProperty('--imgcol',Math.round(col)+'px')}}
 let ft;const refit=()=>{clearTimeout(ft);ft=setTimeout(fit,80)};
 new MutationObserver(refit).observe(document.querySelector('.wrap'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});new MutationObserver(refit).observe(document.body,{childList:true});addEventListener('resize',refit);document.addEventListener('load',refit,true);
 renderEditor();
@@ -1049,19 +1058,19 @@ dialog::backdrop{background:#02030acc}
 .foot{color:#777d9f;letter-spacing:.14em}
 @media(max-width:600px){.pages{border-radius:28px}#setupView .hero{padding:30px 22px}.round-row{padding:14px;gap:12px}}
 
-/* Alles auf einen Bildschirm: fit() senkt --fs, wenn Texte zu lang sind. */
-body.tv .question{font-size:calc(58px*var(--fs,1))}
-body.tv .stage:has(.media) .question{font-size:calc(46px*var(--fs,1))}
-body.tv .r1-option{font-size:calc(34px*var(--fs,1));min-height:calc(104px*var(--fs,1));padding-block:calc(20px*var(--fs,1))}
-body.tv .stage:has(.media) .r1-option{font-size:calc(30px*var(--fs,1));min-height:calc(84px*var(--fs,1));padding-block:calc(16px*var(--fs,1))}
-body.tv .opts div{font-size:calc(24px*var(--fs,1));padding-block:calc(14px*var(--fs,1))}
-body.tv .sort-text{font-size:calc(21px*var(--fs,1))}
-body.tv .reveal{font-size:calc(28px*var(--fs,1))}body.tv .reveal h3{font-size:calc(40px*var(--fs,1))}
-body.tv .rank{font-size:calc(30px*var(--fs,1));padding-block:calc(10px*var(--fs,1))}
-body.tv .media{min-height:0;height:calc(min(42vh,420px)*var(--fs,1))}
+/* Spielansicht im Hochformat und für die Spielleitung (Taste H); der Beamer nutzt body.screen weiter unten. */
+body.tv .question{font-size:58px}
+body.tv .stage:has(.media) .question{font-size:46px}
+body.tv .r1-option{font-size:34px;min-height:104px;padding-block:20px}
+body.tv .stage:has(.media) .r1-option{font-size:30px;min-height:84px;padding-block:16px}
+body.tv .opts div{font-size:24px;padding-block:14px}
+body.tv .sort-text{font-size:21px}
+body.tv .reveal{font-size:28px}body.tv .reveal h3{font-size:40px}
+body.tv .rank{font-size:30px;padding-block:10px}
+body.tv .media{min-height:0;height:min(42vh,420px)}
 body.tv .stage:has(.media) .media{height:auto;min-height:min(64vh,700px);max-height:82vh}
-body.tv .stage:has(.puzzle-wrap) .puzzle-wrap{min-height:calc(min(66vh,740px)*var(--fs,1));max-height:calc(82vh*var(--fs,1))}
-body.tv .stage:has(.media):has(.sorting-board) .media{min-height:0;height:calc(min(32vh,340px)*var(--fs,1))}
+body.tv .stage:has(.puzzle-wrap) .puzzle-wrap{min-height:min(66vh,740px);max-height:82vh}
+body.tv .stage:has(.media):has(.sorting-board) .media{min-height:0;height:min(32vh,340px)}
 
 /* Liquid Glass Feinschliff & integrierte Bilder (Grundfarben beibehalten) */
 .top,.panel,.pages,#setupView .hero,.round-row,.scorebar .score{
@@ -1150,5 +1159,74 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(3,(now-before
 requestAnimationFrame(frame);
 })();
 </script>
+<style>
+.fs-btn{position:relative;z-index:55;flex:none}
+
+/* Beamer/Querformat: alles auf einen Bildschirm. Maße in em, fitPanel() stellt nur --u ein. */
+body.screen .wrap{height:100vh;height:100dvh;max-width:none;overflow:hidden;display:flex;flex-direction:column;padding:1.2vh 1.2vw}
+body.screen #gameView:not(.hidden){flex:1;min-height:0;display:flex;flex-direction:column;gap:1.2vh}
+body.screen .scorebar{position:static;padding:0;gap:1vw}
+body.screen .scorebar .score{display:flex;align-items:center;justify-content:center;gap:1.4vw;padding:.7vh 1vw;border-radius:2vh}
+body.screen .scorebar .score strong{font-size:3.2vh;width:auto;min-width:0}
+body.screen .scorebar .score>span{font-size:5.6vh;line-height:1.1}
+body.screen .scorebar .score .tok{width:4.4vh;height:4.4vh}
+body.screen #gameView>.gamehead{flex-wrap:nowrap}
+body.screen #gameView>.gamehead>div{display:flex;align-items:baseline;gap:1.4vw;min-width:0;white-space:nowrap}
+body.screen #gameView>.gamehead h2{margin:0;font-size:3.4vh}
+body.screen .round-label{font-size:1.8vh}
+body.screen #questionCounter{font-size:2.1vh}
+body.screen .progress{flex:none;margin:0;height:.6vh}
+body.screen #questionPanel{flex:1;min-height:0;margin:0;overflow:hidden;display:grid;grid-template-columns:var(--imgcol,50%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto minmax(0,1fr);column-gap:2vw;padding:1.6vh 1.4vw;font-size:var(--u,20px)}
+body.screen #questionPanel>.gamehead{grid-column:1/-1;grid-row:1}
+body.screen #questionPanel .tag{font-size:max(11px,1.6vh)}
+body.screen #questionPanel .stage{display:contents!important}
+body.screen #questionPanel #supportImageHolder{grid-column:1;grid-row:2/6;min-height:0;padding-top:1.2vh}
+body.screen #questionPanel #supportImageHolder .media{flex:1;height:auto!important;min-height:0!important;max-height:none!important}
+body.screen #questionPanel .stage-main{grid-column:2;grid-row:3;display:block!important;padding-top:1.2vh}
+body.screen #questionPanel #feedback{grid-column:2;grid-row:4;display:flex;flex-direction:column;align-items:stretch;gap:0}
+body.screen #questionPanel #feedback>*{flex:none}
+body.screen #questionPanel:has(#supportImageHolder:empty),body.screen #questionPanel:has(.sorting-board){grid-template-columns:minmax(0,1fr)}
+body.screen #questionPanel:has(#supportImageHolder:empty) :is(.stage-main,#feedback),body.screen #questionPanel:has(.sorting-board) :is(.stage-main,#feedback){grid-column:1}
+/* Nach der Auflösung der Reihenfolge braucht der Vergleich die ganze Fläche. */
+body.screen #questionPanel:has(.sorting-board) #supportImageHolder{display:none}
+body.screen #questionPanel:has(.sorting-board) #feedback{flex-direction:row;gap:1em}
+body.screen #questionPanel:has(.sorting-board) #feedback>*{flex:1}
+
+body.screen #questionPanel .question{font-size:1.45em;line-height:1.15;margin:0 0 .6em}
+body.screen #questionPanel :is(.opts,.r1-options){gap:.4em;margin:0}
+body.screen #questionPanel .r1-option{font-size:1.05em;min-height:0;padding:.5em .9em;border-radius:.8em}
+body.screen #questionPanel .r1-option:has(.r1-badges>*){padding-right:7.5em}
+body.screen #questionPanel .r1-badges{position:absolute;right:.5em;top:50%;bottom:auto;transform:translateY(-50%);flex-wrap:nowrap;gap:.2em}
+body.screen #questionPanel .r1-badge{width:4.2vh;height:4.2vh;padding:.5vh}
+body.screen #questionPanel .opts div{font-size:.95em;padding:.4em .8em;border-radius:.7em}
+body.screen #questionPanel .team-answer-grid{gap:.5em;margin-top:.7em}
+body.screen #questionPanel .team-answer-card{font-size:.85em;padding:.4em .7em}
+body.screen #questionPanel .team-answer-card h4{font-size:1em;margin:0}
+body.screen #questionPanel .team-answer-card .bet{font-size:1.4em;margin:0}
+body.screen #questionPanel .tvstat{font-size:1em}
+body.screen #questionPanel .stage-status{font-size:.85em;margin:.4em 0}
+body.screen #questionPanel .ladder{gap:.4em;margin:.4em 0}
+body.screen #questionPanel .ladder b{font-size:1.2em;padding:.15em .7em}
+body.screen #questionPanel .reveal{font-size:.85em;margin-top:.7em;padding:.6em .9em}
+body.screen #questionPanel .reveal h3{font-size:1.25em;margin:0 0 .2em}
+body.screen #questionPanel .reveal p{margin:.2em 0}
+body.screen #questionPanel .sorting-board{gap:.6em;margin:0}
+body.screen #questionPanel .sorting-team{padding:.5em}
+body.screen #questionPanel .sorting-team h3{font-size:.9em;margin:0 0 .4em}
+body.screen #questionPanel .sortable-list{gap:.25em}
+body.screen #questionPanel .sortable-item{min-height:0;padding:.25em .5em;gap:.4em}
+body.screen #questionPanel :is(.sort-text,.sort-number){font-size:.7em}
+body.screen #questionPanel:has(.sorting-board) .question{display:none}
+body.screen #questionPanel .team-answer-card h4+.tvstat{margin-top:.2em}
+
+/* Siegerehrung auf dem Beamer: Punktestände stehen schon in Podest und Tabelle. */
+body.finale #winnerScorebar,body.finale .foot{display:none}
+body.finale .bigwinner{padding:2vh 2vw}
+body.finale .bigwinner .crown{font-size:8vh;line-height:1.1}
+body.finale .bigwinner h2{font-size:min(8vh,6vw);margin:1vh 0}
+body.finale .bigwinner p{margin:.6vh 0}
+body.finale #finalRanking{display:grid;grid-template-columns:1fr 1fr;gap:3vw;align-items:end;margin:2vh 0}
+body.finale .score-table :is(th,td){padding:1vh 10px}
+</style>
 </body>
 </html>
