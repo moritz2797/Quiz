@@ -4,7 +4,7 @@ if(!ONLINE||!window.supabase)return;
 const cl=supabase.createClient(SB,SBKEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'host'}});
 let ch=null,ok=false,last='',busy=false;
 const qid=()=>view==='game'&&currentQuestion?currentQuestion.id:'';
-const sig=()=>[view,roundIndex,questionIndex,r1Evaluated,r2Evaluated,r3Stage,r3Finished,r4Evaluated,shown,r5.phase,!!$('intro')].join();
+const sig=()=>[view,roundIndex,questionIndex,r1Evaluated,r2Evaluated,r3Stage,r3Finished,r4Evaluated,shown,r5.phase,$('intro')?.querySelector('button').textContent].join();
 function base(){const n=(currentQuestion.items||[]).length;return r4Base.length===n?r4Base:[...Array(n).keys()]}
 // Ändert sich bei jedem neuen Spiel, damit die Fernbedienung alte Eingaben verwirft.
 let game=Date.now();wrap('startNewGame',o=>{game=Date.now();o()});
@@ -16,7 +16,7 @@ function state(){
  s.solution=key==='r2'?fmt(q.answerValue)+' '+(q.unit||''):key==='r4'?(q.items||[]).map((x,i)=>(i+1)+'. '+x).join(' · '):q.answer;
  if(key==='r5'&&r5.phase==='stech')s.solution=questionBank.r5[3]?.answer||'mündlich';
  s.n=(q.items||[]).length;s.canPrev=!intro&&roundIndex!==4&&!!(roundIndex||questionIndex);s.canNext=!intro&&(roundIndex!==4||r5.phase==='done');
- s.buttons=intro?["Los geht's"]:[...$('questionActions').querySelectorAll('button')].map(b=>b.textContent);
+ s.buttons=intro?[intro.querySelector('button').textContent]:[...$('questionActions').querySelectorAll('button')].map(b=>b.textContent);
  if(key==='r1')Object.assign(s,{done:r1Evaluated,val:s.letters?r1Answers:r1Correct});
  if(key==='r2')Object.assign(s,{done:r2Evaluated,val:r2Estimates});
  if(key==='r3')Object.assign(s,{done:r3Finished,val:r3Solved});

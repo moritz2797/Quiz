@@ -570,8 +570,11 @@ renderScorebar=()=>{shownScores=teams.map((t,i)=>shownScores[i]??t.score);const 
  const from=[...shownScores],t0=performance.now();const step=n=>{const k=Math.max(0,Math.min(1,(n-t0)/700));teams.forEach((t,i)=>{shownScores[i]=k<1?from[i]+(t.score-from[i])*k:t.score;document.querySelectorAll(`[data-i="${i}"].score span,.score span[data-i="${i}"]`).forEach(e=>e.textContent=pt(k<1?Math.round(shownScores[i]):t.score))});if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
 function intro(then){const i=ROUND_INFO[keyNow()],d=document.createElement('div');d.id='intro';d.innerHTML=`<p>Runde ${roundIndex+1} von 5</p><h1>${i.title}</h1><p>${['Alle Teams antworten. Richtig gibt 1 Punkt.','Schätzt eine Zahl. Am nächsten dran gibt 4 Punkte, dann 3, 2, 1.','Je früher erkannt, desto mehr Punkte: 5 bis 1. Nur das erste richtige Team punktet.','Bringt alles in die richtige Reihenfolge. Jede richtige Position gibt 1 Punkt.','Jedes Team setzt unabhängig. Eine richtige Antwort verdoppelt den eigenen Einsatz; eine falsche Antwort beendet den Einsatz ohne Rückgabe. Bei Gleichstand entscheidet eine Stechfrage.'][roundIndex]}</p><button>Los geht's</button>`;d.querySelector('button').onclick=()=>{d.remove();then&&then()};document.body.append(d)}
 function leave(){if(currentQuestion)hist[currentQuestion.id]=captureRuntimeState()}
-function enter(){currentQuestion=currentList()[questionIndex];const s=hist[currentQuestion?.id];if(s)applyRuntimeState(s);else resetRuntime();renderGame();saveNow();if(!s&&questionIndex===0)intro()}
-nextQuestion=()=>{leave();if(++questionIndex>=currentList().length){if(roundIndex>=4){questionIndex--;return finishShow()}roundIndex++;questionIndex=0}enter()};
+new Image().src='pause.jpg';
+// Übergangsfolie nach einer Runde; danach folgt die Vorstellung der nächsten.
+function pauseSlide(){const d=document.createElement('div');d.id='intro';d.className='pause';d.innerHTML=`<img src="pause.jpg" alt="Bier-, Pinkel- und Schnapspause!"><button>Weiter zur Runde ${roundIndex+1}</button>`;d.querySelector('button').onclick=()=>{d.remove();intro()};document.body.append(d)}
+function enter(pause){currentQuestion=currentList()[questionIndex];const s=hist[currentQuestion?.id];if(s)applyRuntimeState(s);else resetRuntime();renderGame();saveNow();if(!s&&questionIndex===0)pause?pauseSlide():intro()}
+nextQuestion=()=>{let pause=false;leave();if(++questionIndex>=currentList().length){if(roundIndex>=4){questionIndex--;return finishShow()}roundIndex++;questionIndex=0;pause=true}enter(pause)};
 function prevQuestion(){if(roundIndex===4)return showToast('In Runde 5 gibt es kein Zurück. Nutze „Rückgängig“.');if(!roundIndex&&!questionIndex)return showToast('Das ist die erste Frage.');leave();if(--questionIndex<0){roundIndex--;questionIndex=currentList().length-1}enter()}
 wrap('startNewGame',o=>{o();if(view==='game'&&!roundIndex&&!questionIndex)intro()});
 // Springt an den Anfang einer Runde. Punkte und bereits gespielte Fragen bleiben erhalten.
@@ -1053,6 +1056,7 @@ body.tv .score>span{text-shadow:0 0 28px var(--tc)}
 
 #intro{background:radial-gradient(ellipse at 50% 30%,#3a1d7a55,transparent 60%),#04050fd9;backdrop-filter:blur(36px) saturate(150%);-webkit-backdrop-filter:blur(36px) saturate(150%);justify-content:safe center}
 #intro h1{font-weight:850;letter-spacing:-.03em;padding-bottom:.1em}
+#intro.pause{background:#04050f;padding:12px;gap:12px}#intro.pause img{width:100%;height:0;flex:1;object-fit:contain}
 .toast,.emergency-nav,dialog{background:#171833d9!important;border:1px solid var(--line)!important;border-radius:22px!important;box-shadow:var(--edge),0 20px 50px #000a;backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost)}
 dialog::backdrop{background:#02030acc}
 .foot{color:#777d9f;letter-spacing:.14em}
