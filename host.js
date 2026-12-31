@@ -9,7 +9,7 @@ function base(){const n=(currentQuestion.items||[]).length;return r4Base.length=
 // Ändert sich bei jedem neuen Spiel, damit die Fernbedienung alte Eingaben verwirft.
 let game=Date.now();wrap('startNewGame',o=>{game=Date.now();o()});
 function state(){
- const s={view,game,k:sig(),qid:qid(),teams:teams.map((t,i)=>({n:t.name,p:pt(t.score),tok:typeof teamTokenId==='function'?teamTokenId(t,i):''})),buttons:[],music:playing};
+ const s={view,game,k:sig(),qid:qid(),teams:teams.map((t,i)=>({n:t.name,p:pt(t.score),tok:typeof teamTokenId==='function'?teamTokenId(t,i):''})),buttons:[],music:playing,paused:!!paused};
  if(!s.qid)return s;
  const q=currentQuestion,key=keyNow(),intro=$('intro');
  Object.assign(s,{key,round:roundIndex+1,no:questionIndex+1,of:currentList().length,q:$('questionText').textContent,letters:!!r1CorrectLetter()});
@@ -44,11 +44,14 @@ function run(c){
  remoteSeenAt=Date.now();if(typeof updateEmergencyNav==='function')updateEmergencyNav();
  if(c.t==='hello')return send(true);
  if(c.t==='music')toggleMusic();
+ else if(c.t==='skip')skipMusic(c.d);
+ else if(c.t==='restart')restartMusic();
  else if(c.t==='score')adjust(c.i,c.d);
  else if(view!=='game'||document.querySelector('dialog[open]'))return send(true);
  else if(c.t==='set'){if(c.qid===qid())set(c.i,c.v)}
- else if((c.k===sig()||(['next','prev','undo'].includes(c.t)&&c.qid===qid()))&&!busy){busy=true;setTimeout(()=>busy=false,600);
+ else if((c.k===sig()||(['next','prev','undo','jump'].includes(c.t)&&c.qid===qid()))&&!busy){busy=true;setTimeout(()=>busy=false,600);
   if(c.t==='btn')($('intro')?$('intro').querySelector('button'):$('questionActions').querySelectorAll('button')[c.i])?.click();
+  else if(c.t==='jump')jumpToRound(c.r);
   else if(!$('intro')){if(c.t==='next')nextQuestion();if(c.t==='prev')prevQuestion();if(c.t==='undo')document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}))}}
  send(true)}
 const toast=window.showToast;window.showToast=m=>{toast(m);if(ok)ch.send({type:'broadcast',event:'toast',payload:{m}})};

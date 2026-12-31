@@ -85,7 +85,7 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
 <div class="wrap">
   <header class="top">
     <div><div class="brand">★ DIE GROSSE SILVESTER-QUIZSHOW</div><div class="status" id="showStatus">31. Dezember 2026 · 4 Teams · 5 Runden</div></div>
-    <div class="actions" style="margin:0"><button class="secondary" onclick="toggleFullscreen()">⛶ Vollbild</button><button class="secondary" id="soundBtn" onclick="toggleSound()">🔊 Sound an</button><button class="secondary" id="musicBtn" onclick="toggleMusic()">🎵 Musik starten</button><input type="range" id="musicVol" min="0" max="100" value="30" aria-label="Lautstärke Hintergrundmusik" oninput="audio.volume=this.value/100;ytVolume()"></div>
+    <div class="actions" style="margin:0"><button class="secondary" onclick="toggleFullscreen()">⛶ Vollbild</button><button class="secondary" id="soundBtn" onclick="toggleSound()">🔊 Sound an</button><button class="secondary" onclick="skipMusic(-1)" aria-label="Vorheriges Lied" title="Vorheriges Lied">⏮</button><button class="secondary" id="musicBtn" onclick="toggleMusic()">🎵 Musik starten</button><button class="secondary" onclick="skipMusic(1)" aria-label="Nächstes Lied" title="Nächstes Lied">⏭</button><button class="secondary" onclick="restartMusic()" title="Mit dem ersten Lied beginnen">↺ Von vorne</button><input type="range" id="musicVol" min="0" max="100" value="30" aria-label="Lautstärke Hintergrundmusik" oninput="audio.volume=this.value/100;ytVolume()"></div>
   </header>
 
   <section id="setupView">
@@ -515,12 +515,18 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 </script>
 <script>
 const audio=new Audio();audio.volume=.3;
-let track=0,playing=false,ytWin=null;
+// paused: Titel-ID bzw. YouTube-Link, an dessen Stelle es weitergehen kann.
+let track=0,playing=false,paused='',ytWin=null;
 function ytId(u){const m=String(u).match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/);return m&&m[1]}
 function renderTracks(){const list=playlist();if(document.activeElement!==$('ytLink'))$('ytLink').value=youtube;
  $('tracks').innerHTML=list.map((f,i)=>`<li class="track ${playing&&!youtube&&i===track?'on':''}"><span>${esc(f.name)}<small>${mb(f.size)}${ONLINE&&!f.up?' · '+(f.progress===undefined?'wartet auf Upload':'lädt hoch, '+f.progress+' %'):''}</small></span><button class="secondary small" aria-label="${esc(f.name)} abspielen" onclick="playTrack(${i})">▶</button><button class="secondary small" aria-label="${esc(f.name)} entfernen" onclick="removeMusic('${f.id}')">Entfernen</button></li>`).join('')||'<li class="muted">Noch keine MP3s abgelegt.</li>'}
-function stopMusic(){audio.pause();$('ytHolder').innerHTML='';if(ytWin&&!ytWin.closed)ytWin.close();playing=false;$('musicBtn').textContent='🎵 Musik starten';renderTracks()}
-function started(){playing=true;$('musicBtn').textContent='⏸ Musik stoppen';renderTracks()}
+function stopMusic(){audio.pause();$('ytHolder').innerHTML='';if(ytWin&&!ytWin.closed)ytWin.close();playing=false;paused='';$('musicBtn').textContent='🎵 Musik starten';renderTracks()}
+function started(){playing=true;paused='';$('musicBtn').textContent='⏹ Musik stoppen';renderTracks()}
+function pauseMusic(){if(youtube&&!$('ytHolder').querySelector('iframe'))return stopMusic();
+ if(youtube)ytCommand('pauseVideo');else audio.pause();
+ paused=youtube||playlist()[track]?.id||'';playing=false;$('musicBtn').textContent='▶ Musik weiter';renderTracks()}
+function skipMusic(d){if(youtube)return showToast('Vor und zurück geht nur mit MP3s.');const n=playlist().length;if(!n)return showToast('Bitte zuerst Musik auswählen.');return playTrack((track+d+n)%n)}
+function restartMusic(){if(youtube){stopMusic();return toggleMusic()}if(!playlist().length)return showToast('Bitte zuerst Musik auswählen.');return playTrack(0)}
 function pickMusic(e){addMusic([...e.target.files]);e.target.value=''}
 async function removeMusic(id){const f=files.get(id);if(!f)return;if(ONLINE&&f.up)try{await api('DELETE','files/'+id)}catch(e){return showToast(e.auth?'Bitte neu anmelden, dann entfernen.':'Entfernen klappt gerade nicht. Bitte später noch einmal.')}
  if(playing&&!youtube&&playlist()[track]?.id===id)stopMusic();const i=playlist().findIndex(x=>x.id===id);if(i>=0&&i<track)track--;dropFile(id);renderTracks();return saveNow()}
@@ -529,9 +535,11 @@ function setLink(v){v=v.trim();if(v&&!ytId(v))return showToast('Das ist kein gü
 function ytCommand(func,args=[]){$('ytHolder').querySelector('iframe')?.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),'*')}
 function ytVolume(){ytCommand('setVolume',[Number($('musicVol').value)])}
 async function playTrack(i){if(youtube)return showToast('Bitte zuerst den YouTube-Link entfernen.');const f=playlist()[i];if(!f)return;track=i;
- try{await fileBlob(f.id);audio.src=src(f.id);await audio.play();started()}catch(e){if(e.name==='AbortError')return;stopMusic();showToast(f.name+' lässt sich nicht abspielen.')}}
+ try{await fileBlob(f.id);if(i!==track)return;audio.src=src(f.id);await audio.play();started()}catch(e){if(e.name==='AbortError')return;stopMusic();showToast(f.name+' lässt sich nicht abspielen.')}}
 audio.addEventListener('ended',()=>{const n=playlist().length;if(playing&&n)playTrack((track+1)%n)});
-async function toggleMusic(){if(playing)return stopMusic();if(!youtube){if(!playlist().length)return showToast('Bitte zuerst Musik auswählen.');return playTrack(track<playlist().length?track:0)}
+async function toggleMusic(){if(playing)return pauseMusic();
+ if(paused&&paused===(youtube||playlist()[track]?.id)){if(youtube)ytCommand('playVideo');else try{await audio.play()}catch(e){return showToast('Die Musik lässt sich nicht abspielen.')}return started()}
+ if(!youtube){if(!playlist().length)return showToast('Bitte zuerst Musik auswählen.');return playTrack(track<playlist().length?track:0)}
  const id=ytId(youtube);if(ONLINE){$('ytHolder').innerHTML=`<iframe width="220" height="200" allow="autoplay" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1" onload="setTimeout(ytVolume,1000)" style="border:0;margin-top:10px"></iframe>`}
  else{ytWin=window.open('https://www.youtube.com/watch?v='+id,'showMusik','width=480,height=360');if(!ytWin)return showToast('Bitte Pop-ups erlauben.')}
  started()}
@@ -564,6 +572,8 @@ function enter(){currentQuestion=currentList()[questionIndex];const s=hist[curre
 nextQuestion=()=>{leave();if(++questionIndex>=currentList().length){if(roundIndex>=4){questionIndex--;return finishShow()}roundIndex++;questionIndex=0}enter()};
 function prevQuestion(){if(roundIndex===4)return showToast('In Runde 5 gibt es kein Zurück. Nutze „Rückgängig“.');if(!roundIndex&&!questionIndex)return showToast('Das ist die erste Frage.');leave();if(--questionIndex<0){roundIndex--;questionIndex=currentList().length-1}enter()}
 wrap('startNewGame',o=>{o();if(view==='game'&&!roundIndex&&!questionIndex)intro()});
+// Springt an den Anfang einer Runde. Punkte und bereits gespielte Fragen bleiben erhalten.
+function jumpToRound(n){if(view!=='game')return;if(!questionBank[ROUND_KEYS[n]]?.length)return showToast('Diese Runde hat noch keine Fragen.');$('intro')?.remove();leave();roundIndex=n;questionIndex=0;enter();if(!$('intro'))intro()}
 const back=document.createElement('button');back.className='secondary';back.textContent='← Vorherige Frage';back.onclick=()=>prevQuestion();$('questionPanel').nextElementSibling.prepend(back);
 wrap('renderEditor',o=>{o();if(editorTab==='r1'||editorTab==='r5')document.querySelectorAll('#questionList .editor-card').forEach((c,i)=>{const q=questionBank[editorTab][i];if(editorTab==='r5')c.querySelector('strong').textContent=['Frage 1 · Mittelschwer','Frage 2 · Schwer','Frage 3 · Sehr schwer','Stechfrage (optional)'][i]||'Zu viel';if(!(editorTab==='r5'&&i===3))c.querySelector('.image-tools').insertAdjacentHTML('beforebegin',`<div class="field"><label>Antworten A bis D (optional, eine pro Zeile)</label><textarea data-qid="${esc(q.id)}" data-field="options">${esc(q.options||'')}</textarea></div>`)})});
 async function exportQ(){let questionBank;try{questionBank=await portableBank()}catch(e){return showToast(e.message)}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({questionBank})],{type:'application/json'}));a.download='silvester-fragen.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -704,7 +714,7 @@ body.tv .reveal{font-size:28px;animation:rise .5s}body.tv .reveal h3{font-size:4
 const C=['#5de1e6','#ff78ae','#8ee36b','#b69cff'];
 let undo=[],last=0,skipAt=0,prev=teams.map(t=>t.score);
 const state=()=>JSON.stringify({s:teams.map(t=>t.score),roundIndex,questionIndex,hist,k:captureRuntimeState()});
-for(const n of ['evaluateR1','evaluateR2','evaluateR4','awardPuzzlePoint','adjust','finishPuzzle','revealNextStage','r5Confirm','r5Reveal','r5Ask','r5Pay','r5Tie','nextQuestion'])wrap(n,(o,...a)=>{const b=state();if(!['adjust','awardPuzzlePoint'].includes(n))last=Date.now();o(...a);if(state()!==b){undo.push(b);if(undo.length>30)undo.shift();if(n==='adjust'||n==='awardPuzzlePoint')showToast('Punkte geändert. Zurück mit „Rückgängig“.')}
+for(const n of ['evaluateR1','evaluateR2','evaluateR4','awardPuzzlePoint','adjust','finishPuzzle','revealNextStage','r5Confirm','r5Reveal','r5Ask','r5Pay','r5Tie','nextQuestion','jumpToRound'])wrap(n,(o,...a)=>{const b=state();if(!['adjust','awardPuzzlePoint'].includes(n))last=Date.now();o(...a);if(state()!==b){undo.push(b);if(undo.length>30)undo.shift();if(n==='adjust'||n==='awardPuzzlePoint')showToast('Punkte geändert. Zurück mit „Rückgängig“.')}
  if(/^evaluate/.test(n)&&state()!==b&&JSON.parse(b).s.every((v,i)=>v===teams[i].score))beep(180,.5)});
 function undoLast(){if(view!=='game')return;const p=undo.pop();if(!p)return showToast('Nichts zum Rückgängigmachen.');const d=JSON.parse(p);d.s.forEach((v,i)=>teams[i].score=v);roundIndex=d.roundIndex;questionIndex=d.questionIndex;hist=d.hist;applyRuntimeState(d.k);currentQuestion=currentList()[questionIndex];renderGame();saveNow();showToast('Rückgängig gemacht.')}
 for(const n of ['startNewGame','resetAll','newShow','importBackup','importQ'])wrap(n,(o,...a)=>{const r=o(...a);if(view!=='game'||n==='startNewGame'&&!roundIndex&&!questionIndex&&teams.every(t=>!t.score))undo=[];return r});
