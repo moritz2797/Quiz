@@ -32,7 +32,6 @@ body.tv .team-answer-grid{grid-template-columns:repeat(4,1fr)}body.tv .sorting-b
 .drop{border:1px dashed #5a7199;border-radius:14px;padding:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.drop-over{outline:3px solid var(--cyan);outline-offset:2px}
 .tracks{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}.track{display:flex;align-items:center;gap:10px;background:#0d172b;border:1px solid #344967;border-radius:12px;padding:9px 12px}.track.on{border-color:var(--gold)}.track>span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700}.track small{display:block;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
 .file-button:focus-within,button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}.file-button input{display:block;position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.file-button{position:relative}
-.question-audio{display:block;width:100%;max-width:620px;margin:14px 0;color-scheme:dark}
 #fw{position:fixed;inset:0;pointer-events:none;z-index:60}
 .podium{display:flex;justify-content:center;align-items:flex-end;gap:10px}.podium div{width:28%;max-width:200px;border-radius:12px 12px 0 0;background:#263653;border-top:6px solid #ffd36a;display:flex;flex-direction:column;justify-content:center;font-size:22px;font-weight:900;overflow-wrap:anywhere}
 </style>
@@ -159,7 +158,6 @@ button:hover,.file-button:hover{border-color:#ffffff75;box-shadow:0 8px 26px #00
         <div id="supportImageHolder"></div>
         <div class="stage-main">
           <div class="question" id="questionText"></div>
-          <div id="questionAudio"></div>
           <div id="roundInteraction"></div>
         </div>
       </div>
@@ -250,7 +248,7 @@ function renderEditor(){for(const k of ROUND_KEYS)$('count-'+k).textContent=ques
   if(editorTab==='r2')fields=`<div class="editor-grid"><div class="field"><label>Tatsächlicher Zahlenwert</label><input type="number" step="any" data-qid="${esc(q.id)}" data-field="answerValue" value="${esc(q.answerValue??'')}" placeholder="z. B. 384400"></div><div class="field"><label>Einheit (optional)</label><input data-qid="${esc(q.id)}" data-field="unit" value="${esc(q.unit||'')}" placeholder="z. B. Kilometer"></div></div>`;
   if(editorTab==='r3')fields=`<div class="field"><label>Was ist auf dem Bild zu sehen?</label><input data-qid="${esc(q.id)}" data-field="answer" value="${esc(q.answer||'')}" placeholder="Lösung des Bilderrätsels"></div>`;
   if(editorTab==='r4')fields=`<div class="field"><label>Ereignisse in der korrekten Reihenfolge, ein Ereignis pro Zeile (3 bis 7)</label><textarea data-qid="${esc(q.id)}" data-field="items" placeholder="Ereignis 1&#10;Ereignis 2&#10;Ereignis 3">${esc((q.items||[]).join('\n'))}</textarea></div>`;
-  return `<article class="editor-card"><div class="editor-card-head"><strong>${i+1}. Aufgabe</strong><span><button class="secondary small" onclick="moveQ(${i},-1)">↑</button> <button class="secondary small" onclick="moveQ(${i},1)">↓</button></span><button class="danger small" onclick="deleteQuestion('${esc(q.id)}')">Frage löschen</button></div><div class="field"><label>Frage / Aufgabenstellung</label><textarea data-qid="${esc(q.id)}" data-field="prompt" placeholder="Deine Frage oder Aufgabenstellung">${esc(q.prompt||'')}</textarea></div>${fields}<div class="field"><label>Erklärung / Zusatzinfo (optional)</label><textarea data-qid="${esc(q.id)}" data-field="explanation" placeholder="Zusätzliche Erklärung für die Auflösung">${esc(q.explanation||'')}</textarea></div><div class="image-tools"><label class="file-button">Bilder hinzufügen<input type="file" multiple accept="image/*" data-qid="${esc(q.id)}" class="question-image-input"></label>${q.audio?'':`<label class="file-button">MP3 hinzufügen<input type="file" accept="audio/*,.mp3" data-qid="${esc(q.id)}" class="question-audio-input"></label>`}<span class="muted">Oder Dateien hierher ziehen. ${editorTab==='r3'?'Das erste Bild wird verpixelt, weitere erscheinen bei der Lösung.':''}</span></div>${imgs(q).map((s,k)=>`<img class="image-preview" src="${esc(src(s))}" alt="Vorschau"><button class="secondary small" onclick="removeQuestionImage('${esc(q.id)}',${k})">Bild entfernen</button>`).join('')}${q.audio?`<div class="muted" style="margin-top:12px">🎵 ${esc(files.get(q.audio)?.name||'MP3')} <button class="secondary small" onclick="removeQuestionAudio('${esc(q.id)}')">MP3 entfernen</button></div><audio class="question-audio" controls preload="metadata" src="${esc(src(q.audio))}"></audio>`:''}</article>`;
+  return `<article class="editor-card"><div class="editor-card-head"><strong>${i+1}. Aufgabe</strong><span><button class="secondary small" onclick="moveQ(${i},-1)">↑</button> <button class="secondary small" onclick="moveQ(${i},1)">↓</button></span><button class="danger small" onclick="deleteQuestion('${esc(q.id)}')">Frage löschen</button></div><div class="field"><label>Frage / Aufgabenstellung</label><textarea data-qid="${esc(q.id)}" data-field="prompt" placeholder="Deine Frage oder Aufgabenstellung">${esc(q.prompt||'')}</textarea></div>${fields}<div class="field"><label>Erklärung / Zusatzinfo (optional)</label><textarea data-qid="${esc(q.id)}" data-field="explanation" placeholder="Zusätzliche Erklärung für die Auflösung">${esc(q.explanation||'')}</textarea></div><div class="image-tools"><label class="file-button">Bilder hinzufügen<input type="file" multiple accept="image/*" data-qid="${esc(q.id)}" class="question-image-input"></label><span class="muted">Oder Bilder hierher ziehen. ${editorTab==='r3'?'Das erste Bild wird verpixelt, weitere erscheinen bei der Lösung.':''}</span></div>${imgs(q).map((s,k)=>`<img class="image-preview" src="${esc(src(s))}" alt="Vorschau"><button class="secondary small" onclick="removeQuestionImage('${esc(q.id)}',${k})">Bild entfernen</button>`).join('')}</article>`;
  }).join('');
 }
 function addQuestion(){const q={id:uid(),prompt:'',explanation:'',image:''};if(editorTab==='r5'&&questionBank.r5.length>3)return showToast('3 Fragen und 1 Stechfrage reichen.');if(/r[135]/.test(editorTab))q.answer='';if(editorTab==='r2'){q.answerValue='';q.unit=''}if(editorTab==='r4')q.items=['','',''];questionBank[editorTab].push(q);renderEditor();saveNow();$('questionList').lastElementChild.querySelector('textarea').focus()}
@@ -275,7 +273,7 @@ function startNewGame(){if(!validateQuestionBank())return;if(gameInProgress&&!co
 function resumeGame(){if(view==='game')return;gameInProgress=true;view='game';$('setupView').classList.add('hidden');$('winnerView').classList.add('hidden');$('gameView').classList.remove('hidden');currentQuestion=currentList()[questionIndex];if(!currentQuestion){roundIndex=0;questionIndex=0;currentQuestion=currentList()[0]}renderGame();renderScorebar();saveNow()}
 function loadQuestion(reset=true){const list=currentList();if(questionIndex>=list.length){if(roundIndex<4){roundIndex++;questionIndex=0}else{finishShow();return}}
  currentQuestion=currentList()[questionIndex];if(!currentQuestion){finishShow();return}if(reset)resetRuntime();renderGame();saveNow()}
-function renderGame(){if(!currentQuestion)return;$('questionActions').classList.remove('stage-controls');const info=ROUND_INFO[keyNow()];$('roundLabel').textContent='RUNDE '+(roundIndex+1)+' VON 5';$('roundTitle').textContent=info.title;$('questionCounter').textContent='Aufgabe '+(questionIndex+1)+' von '+currentList().length;$('roundTag').textContent=info.tag;$('pointsTag').textContent=info.points;$('questionText').textContent=currentQuestion.prompt||'';$('supportImageHolder').innerHTML=keyNow()!=='r3'?pics(imgs(currentQuestion)):'';showQuestionAudio();
+function renderGame(){if(!currentQuestion)return;$('questionActions').classList.remove('stage-controls');const info=ROUND_INFO[keyNow()];$('roundLabel').textContent='RUNDE '+(roundIndex+1)+' VON 5';$('roundTitle').textContent=info.title;$('questionCounter').textContent='Aufgabe '+(questionIndex+1)+' von '+currentList().length;$('roundTag').textContent=info.tag;$('pointsTag').textContent=info.points;$('questionText').textContent=currentQuestion.prompt||'';$('supportImageHolder').innerHTML=keyNow()!=='r3'?pics(imgs(currentQuestion)):'';
  const pct=((roundIndex+questionIndex/Math.max(1,currentList().length))/5)*100;$('progressFill').style.width=pct+'%';$('feedback').innerHTML='';feedbackBackup=null;$('questionActions').innerHTML='';
  if(keyNow()==='r1')renderR1();if(keyNow()==='r2')renderR2();if(keyNow()==='r3')renderR3();if(keyNow()==='r4')renderR4();if(keyNow()==='r5')renderR5();renderScorebar()}
 function renderScorebar(){const html=teams.map((t,i)=>`<div class="score"><strong>${esc(t.name||'Team '+(i+1))}</strong><span>${pt(t.score||0)}</span></div>`).join('');$('scorebar').innerHTML=html;if($('winnerScorebar'))$('winnerScorebar').innerHTML=html}
@@ -316,7 +314,7 @@ function renderR4(){$('questionActions').innerHTML='';const items=currentQuestio
  if(!shown&&!r4Evaluated){r4Base=[...r4Orders[0]];$('roundInteraction').innerHTML=`<div class="hint">Schreibt eure Reihenfolge als Buchstaben auf einen Zettel. Danach: Stifte weg und eintragen.</div><div class="opts">`+r4Orders[0].map((x,i)=>`<div>${L(i)} · ${esc(items[x])}</div>`).join('')+'</div>';addAction('Stifte weg, Reihenfolgen eintragen',uncover);return}
  if(!r4Evaluated&&!document.body.classList.contains('ctrl')){const base=r4Base.length===items.length?r4Base:[...items.keys()];$('roundInteraction').innerHTML='<div class="opts">'+base.map((x,i)=>`<div>${L(i)} · ${esc(items[x])}</div>`).join('')+`</div><div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4>${r4Orders[i][0]<0?'Keine Abgabe':r4Entered[i]?'✓ Abgegeben':'Überlegt noch …'}</div>`).join('')}</div>`;addAction('Reihenfolge auswerten',evaluateR4);return}
  $('roundInteraction').innerHTML=`<div class="sorting-board">${teams.map((t,ti)=>`<div class="sorting-team ${r4Evaluated?'locked':''}"><h3>${esc(t.name)}</h3>${r4Evaluated?'':`<button class="secondary small" style="margin-bottom:8px" onclick="toggleNoEntry(${ti})">${r4Orders[ti][0]<0?'Doch abgegeben':'Keine Abgabe'}</button>${r4Orders[ti][0]<0?'':` <button class="small ${r4Entered[ti]?'good':''}" onclick="r4Entered[${ti}]=true;renderR4();saveNow()">${r4Entered[ti]?'✓ eingetragen':'Passt so, bestätigen'}</button>`}`}<ol class="sortable-list">${r4Orders[ti][0]<0?'<li class="muted">Keine Abgabe, 0 Punkte</li>':r4Orders[ti].map((x,p)=>`<li class="sortable-item" draggable="${!r4Evaluated}" data-team="${ti}" data-pos="${p}" ondragstart="dragStart(event)" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropItem(event)" ondragend="dragEnd(event)"><span class="sort-number">${p+1}.</span><span class="sort-text">${L(r4Base.length===items.length?r4Base.indexOf(x):x)} · ${esc(items[x])}</span>${r4Evaluated?'':`<span class="sort-controls"><button class="secondary" onclick="moveEvent(${ti},${p},-1)">↑</button><button class="secondary" onclick="moveEvent(${ti},${p},1)">↓</button></span>`}</li>`).join('')}</ol></div>`).join('')}</div>`;
- if(r4Evaluated){showSolution('Die richtige Reihenfolge:',items.map((x,i)=>(i+1)+'. '+x).join('\n'));$('feedback').innerHTML+=`<div class="reveal"><h3>Ergebnis</h3><p>${r4Orders.map((o,i)=>`${esc(teams[i].name)}: ${o.filter((v,p)=>v===p).length} von ${items.length}`).join('<br>')}</p></div>`;addAction('Nächste Frage',nextQuestion)}else addAction('Reihenfolge auswerten',evaluateR4)}
+ if(r4Evaluated){showSolution('Die richtige Reihenfolge:',[items.map((x,i)=>(i+1)+'. '+x).join('\n'),currentQuestion.explanation].filter(Boolean).join('\n\n'));$('feedback').innerHTML+=`<div class="reveal"><h3>Ergebnis</h3><p>${r4Orders.map((o,i)=>`${esc(teams[i].name)}: ${o.filter((v,p)=>v===p).length} von ${items.length}`).join('<br>')}</p></div>`;addAction('Nächste Frage',nextQuestion)}else addAction('Reihenfolge auswerten',evaluateR4)}
 function toggleNoEntry(t){if(r4Evaluated)return;const n=(currentQuestion.items||[]).length;r4Entered[t]=false;r4Orders[t]=r4Orders[t][0]<0?mix(n):Array(n).fill(-1);renderR4();saveNow()}
 function moveEvent(team,pos,delta){if(r4Evaluated)return;const list=r4Orders[team];const next=pos+delta;if(next<0||next>=list.length)return;[list[pos],list[next]]=[list[next],list[pos]];r4Entered[team]=true;renderR4();saveNow()}
 function dragStart(e){const li=e.currentTarget;dragState={team:Number(li.dataset.team),pos:Number(li.dataset.pos)};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(dragState.pos));li.classList.add('dragging')}
@@ -384,11 +382,11 @@ if('serviceWorker'in navigator&&ONLINE)navigator.serviceWorker.register('sw.js')
 async function addToQuestion(qid,list){
  const key=ROUND_KEYS.find(k=>questionList(k).some(q=>q.id===qid)),find=()=>questionList(key).find(q=>q.id===qid);
  let n=0;for(const file of list)try{
-  const image=file.type.startsWith('image/'),f=image?await newFile(await compressImage(file),'bild',file.name):await newFile(asAudio(file),'frage',file.name),q=find();
-  if(!q)return;files.set(f.id,f);if(image){q.images=[...imgs(q),f.id];delete q.image}else q.audio=f.id;n++
+  if(!file.type.startsWith('image/'))throw new Error('Bei Fragen gehen nur Bilder. MP3s bitte im Hauptmenü unter „Musik“ hinzufügen.');
+  const f=await newFile(await compressImage(file),'bild',file.name),q=find();
+  if(!q)return;files.set(f.id,f);q.images=[...imgs(q),f.id];delete q.image;n++
  }catch(e){showToast(e.message||'Datei konnte nicht hinzugefügt werden.')}
  renderEditor();if(n){await saveNow();showToast(n===1?'Datei hinzugefügt.':n+' Dateien hinzugefügt.')}}
-function removeQuestionAudio(id){const q=allQuestions().find(x=>x.id===id);if(q)q.audio='';renderEditor();saveNow()}
 async function addMusic(list){let n=0;for(const file of list)try{const f=await newFile(asAudio(file),'musik',file.name);files.set(f.id,f);n++;renderTracks()}catch(e){showToast(e.message)}if(n){await saveNow();showToast(n===1?'Titel hinzugefügt.':n+' Titel hinzugefügt.')}}
 
 // Dateien per Drag-and-drop: auf eine Frage oder in die Hintergrundmusik.
@@ -506,11 +504,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 </script>
 <script>
 const audio=new Audio();audio.volume=.3;
-let track=0,playing=false,ytWin=null,ducked=false;
+let track=0,playing=false,ytWin=null;
 function ytId(u){const m=String(u).match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/);return m&&m[1]}
 function renderTracks(){const list=playlist();if(document.activeElement!==$('ytLink'))$('ytLink').value=youtube;
  $('tracks').innerHTML=list.map((f,i)=>`<li class="track ${playing&&!youtube&&i===track?'on':''}"><span>${esc(f.name)}<small>${mb(f.size)}${ONLINE&&!f.up?' · '+(f.progress===undefined?'wartet auf Upload':'lädt hoch, '+f.progress+' %'):''}</small></span><button class="secondary small" aria-label="${esc(f.name)} abspielen" onclick="playTrack(${i})">▶</button><button class="secondary small" aria-label="${esc(f.name)} entfernen" onclick="removeMusic('${f.id}')">Entfernen</button></li>`).join('')||'<li class="muted">Noch keine MP3s abgelegt.</li>'}
-function stopMusic(){audio.pause();$('ytHolder').innerHTML='';if(ytWin&&!ytWin.closed)ytWin.close();playing=ducked=false;$('musicBtn').textContent='🎵 Musik starten';renderTracks()}
+function stopMusic(){audio.pause();$('ytHolder').innerHTML='';if(ytWin&&!ytWin.closed)ytWin.close();playing=false;$('musicBtn').textContent='🎵 Musik starten';renderTracks()}
 function started(){playing=true;$('musicBtn').textContent='⏸ Musik stoppen';renderTracks()}
 function pickMusic(e){addMusic([...e.target.files]);e.target.value=''}
 async function removeMusic(id){const f=files.get(id);if(!f)return;if(ONLINE&&f.up)try{await api('DELETE','files/'+id)}catch(e){return showToast(e.auth?'Bitte neu anmelden, dann entfernen.':'Entfernen klappt gerade nicht. Bitte später noch einmal.')}
@@ -526,14 +524,6 @@ async function toggleMusic(){if(playing)return stopMusic();if(!youtube){if(!play
  const id=ytId(youtube);if(ONLINE){$('ytHolder').innerHTML=`<iframe width="220" height="200" allow="autoplay" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1" onload="setTimeout(ytVolume,1000)" style="border:0;margin-top:10px"></iframe>`}
  else{ytWin=window.open('https://www.youtube.com/watch?v='+id,'showMusik','width=480,height=360');if(!ytWin)return showToast('Bitte Pop-ups erlauben.')}
  started()}
-
-// MP3 zu einer Frage: bleibt beim Aufdecken der Antworten weiter an, die Hintergrundmusik pausiert so lange.
-function showQuestionAudio(){const box=$('questionAudio'),id=currentQuestion?.audio||'';if(box.dataset.id===currentQuestion.id+id)return;hideQuestionAudio();box.dataset.id=currentQuestion.id+id;if(!id)return;
- const a=document.createElement('audio');a.className='question-audio';a.controls=true;a.setAttribute('aria-label','Musik zur Frage');box.append(a);fileBlob(id).then(()=>{a.src=src(id)}).catch(()=>showToast('Die MP3 zu dieser Frage konnte nicht geladen werden.'))}
-function hideQuestionAudio(){const box=$('questionAudio');box.querySelector('audio')?.pause();box.innerHTML='';box.dataset.id='';duck(false)}
-function duck(on){if(on&&playing&&!ducked){ducked=true;youtube?ytCommand('pauseVideo'):audio.pause()}else if(!on&&ducked){ducked=false;if(playing)youtube?ytCommand('playVideo'):audio.play().catch(()=>{})}}
-document.addEventListener('play',e=>{if(e.target.matches('.question-audio'))duck(true)},true);
-for(const n of ['pause','ended'])document.addEventListener(n,e=>{if(e.target.matches?.('.question-audio'))duck(false)},true);
 </script>
 <script>
 let hist={},shownScores=teams.map(t=>t.score);
@@ -613,7 +603,7 @@ function r5Pay(){if((r5.phase!=='frage'&&r5.phase!=='mark')||r5.evaluated)return
  renderGame();saveNow()}
 function r5Tie(i){if(r5.phase!=='stech'||!r5.tied.includes(i))return;r5.phase='done';r5.winner=i;renderGame();saveNow()}
 function renderR5(){const p=r5.phase,q=currentQuestion,box=$('roundInteraction'),level=['Mittelschwer','Schwer','Sehr schwer'][questionIndex];$('questionActions').innerHTML='';
- $('questionCounter').textContent=p==='stech'?'Stechfrage · Finale':'Frage '+(questionIndex+1)+' von 3 · '+level;$('questionAudio').classList.toggle('hidden',p==='bet'||p==='open');
+ $('questionCounter').textContent=p==='stech'?'Stechfrage · Finale':'Frage '+(questionIndex+1)+' von 3 · '+level;
  if(p==='bet'||p==='open'){$('questionText').textContent=p==='bet'?level+': Wie viel setzt ihr?':'Die Einsätze!';$('supportImageHolder').innerHTML=''}
  if(p==='stech'){const t=questionBank.r5[3];$('questionText').textContent=t?.prompt||'Stechfrage: Der Moderator stellt sie mündlich.';$('supportImageHolder').innerHTML=t?pics(imgs(t)):''}
  const opts=r1Options(),correct=r1CorrectLetter(),asking=p==='frage'||p==='mark',open5=p==='frage';
@@ -637,7 +627,6 @@ for(const n of ['r5Confirm','r5Reveal','r5Pay','r5Tie'])wrap(n,(o,...a)=>{o(...a
 wrap('prevQuestion',o=>{if(roundIndex===4)return showToast('In Runde 5 bitte „Rückgängig“ benutzen.');o()});
 </script>
 <script>
-for(const n of ['finishShow','backToSetupConfirm'])wrap(n,o=>{o();if(view!=='game')hideQuestionAudio()});
 (async()=>{
  await boot();
  // Musik aus älteren Versionen dieser Seite übernehmen.
@@ -724,7 +713,7 @@ renderEstimateResults=()=>{const rows=r2Estimates.map((v,i)=>({i,v:guess(v),e:Ma
  return `<div class="reveal"><h3>Rangfolge</h3>${rows.map((r,n)=>{const place=n&&Math.abs(rows[n-1].e-r.e)<1e-9?rows.slice(0,n).filter((x,j)=>j===0||Math.abs(rows[j-1].e-x.e)>=1e-9).length:rows.slice(0,n+1).filter((x,j)=>j===0||Math.abs(rows[j-1].e-x.e)>=1e-9).length;return `<div class="rank" style="--c:${C[r.i]};animation-delay:${n*.3}s"><b>${place}.</b><span>${esc(teams[r.i].name)}: ${fmt(r.v)} ${esc(currentQuestion.unit||'')}</span><small>Abstand ${fmt(r.e)}</small><b>+${pt(p[n])}</b></div>`}).join('')||'Keine gültigen Schätzungen.'}</div>`};
 wrap('renderR3',o=>{o();const now=r3Finished?0:Math.max(1,5-r3Stage);document.querySelector('.stage-status').insertAdjacentHTML('afterend','<div class="ladder">'+[5,4,3,2,1].map(p=>`<b class="${p===now?'on':p>now&&now?'gone':''}">${p}</b>`).join('')+'</div>')});
 wrap('renderR4',o=>{o();if(r4Evaluated)document.querySelectorAll('.sortable-item').forEach(li=>{const p=+li.dataset.pos;li.classList.add(r4Orders[li.dataset.team][p]===p?'ok':'no');li.style.animationDelay=p*.35+'s'})});
-for(const [n,q] of [['removeQuestionImage','Dieses Bild entfernen?'],['removeQuestionAudio','Diese MP3 entfernen?']])wrap(n,(o,...a)=>{if(confirm(q))o(...a)});
+wrap('removeQuestionImage',(o,...a)=>{if(confirm('Dieses Bild entfernen?'))o(...a)});
 addEventListener('beforeunload',e=>{if(view==='game'||ONLINE&&session&&dirty()){saveNow();e.preventDefault();e.returnValue=''}});
 
 const bar=$('questionPanel').nextElementSibling;
