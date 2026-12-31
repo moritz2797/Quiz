@@ -46,7 +46,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const TOKS=Object.fromEntries(FIGUREN.map(f=>[f.id,f.svg]));
 const tokHtml=(t,i)=>{const s=TOKS[t.tok];return s?`<span class="tok" style="--c:${C[i]}">${s}</span>`:''};
 let ch,S,seen=0,old='',edit=false,draft={},lastTap='',lastAt=0,joined=0;
-const send=p=>ch.send({type:'broadcast',event:'cmd',payload:{k:S&&S.k,qid:S&&S.qid,...p}});
+const send=p=>ch.send({type:'broadcast',event:'cmd',payload:{k:S&&S.k,qid:S&&S.qid,game:S&&S.game,...p}});
 const b=(label,cmd,cls='',off=false)=>`<button ${off?'disabled':''} class="${cls}" data-c='${esc(JSON.stringify(cmd))}'>${esc(label)}</button>`;
 function field(i,val,ph,mode){const id=S.qid+S.key+(S.phase||'')+i;return `<div class="row"><input data-i="${i}" data-d="${esc(id)}" inputmode="${mode}" autocapitalize="characters" autocomplete="off" placeholder="${ph}" value="${esc(draft[id]??val)}">${S.key==='r2'?'':`<button style="flex:0 0 70px" data-send="${i}" data-from="${esc(id)}">OK</button>`}</div>${val&&draft[id]!==undefined&&draft[id]!==val?'<small>Gespeichert ist noch: '+esc(val)+'</small>':''}`}
 function flush(){document.querySelectorAll('#app input[data-d]').forEach(x=>{if(draft[x.dataset.d]!==undefined)send({t:'set',i:+x.dataset.i,v:draft[x.dataset.d]})})}

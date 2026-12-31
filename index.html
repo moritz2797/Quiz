@@ -534,11 +534,12 @@ async function clearMusic(){stopMusic();youtube='';youtubeDirty=true;for(const f
 function setLink(v){v=v.trim();if(v&&!ytId(v))return showToast('Das ist kein gültiger YouTube-Link.');stopMusic();youtube=v;youtubeDirty=true;saveNow();showToast(v?'YouTube-Link gespeichert.':'YouTube-Link entfernt.')}
 function ytCommand(func,args=[]){$('ytHolder').querySelector('iframe')?.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),'*')}
 function ytVolume(){ytCommand('setVolume',[Number($('musicVol').value)])}
+function musicError(e){showToast(e.name==='NotAllowedError'?'Der Browser blockiert den Fernstart. Bitte die Musik einmal am Laptop starten.':'Die Musik lässt sich nicht abspielen.')}
 async function playTrack(i){if(youtube)return showToast('Bitte zuerst den YouTube-Link entfernen.');const f=playlist()[i];if(!f)return;track=i;
- try{await fileBlob(f.id);if(i!==track)return;audio.src=src(f.id);await audio.play();started()}catch(e){if(e.name==='AbortError')return;stopMusic();showToast(f.name+' lässt sich nicht abspielen.')}}
+ try{await fileBlob(f.id);if(i!==track)return;audio.src=src(f.id);await audio.play();started()}catch(e){if(e.name==='AbortError')return;stopMusic();if(e.name==='NotAllowedError')musicError(e);else showToast(f.name+' lässt sich nicht abspielen.')}}
 audio.addEventListener('ended',()=>{const n=playlist().length;if(playing&&n)playTrack((track+1)%n)});
 async function toggleMusic(){if(playing)return pauseMusic();
- if(paused&&paused===(youtube||playlist()[track]?.id)){if(youtube)ytCommand('playVideo');else try{await audio.play()}catch(e){return showToast('Die Musik lässt sich nicht abspielen.')}return started()}
+ if(paused&&paused===(youtube||playlist()[track]?.id)){if(youtube)ytCommand('playVideo');else try{await audio.play()}catch(e){return musicError(e)}return started()}
  if(!youtube){if(!playlist().length)return showToast('Bitte zuerst Musik auswählen.');return playTrack(track<playlist().length?track:0)}
  const id=ytId(youtube);if(ONLINE){$('ytHolder').innerHTML=`<iframe width="220" height="200" allow="autoplay" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1" onload="setTimeout(ytVolume,1000)" style="border:0;margin-top:10px"></iframe>`}
  else{ytWin=window.open('https://www.youtube.com/watch?v='+id,'showMusik','width=480,height=360');if(!ytWin)return showToast('Bitte Pop-ups erlauben.')}
