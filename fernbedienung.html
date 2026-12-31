@@ -103,8 +103,8 @@ function draw(){
   const open=stats.filter(s=>s&&!s[1]).length;
   h+='<div class="next">'+(open?`<small>Bei ${open} ${open===1?'Team':'Teams'} fehlt noch die Eingabe.</small>`:'')+S.buttons.map((l,i)=>'<div class="row">'+b(l,{t:'btn',i},i?'':'main')+'</div>').join('');
   if(!intro&&S.key==='r2'&&!S.done)h+='<div class="row"><button data-all>Nur speichern, noch nicht auswerten</button></div>';
-  h+='</div><h2>Falls etwas schiefging</h2><div class="row">'+b('↶ Letzte Aktion rückgängig',{t:'undo'})+'</div><div class="row">'+b('← Frage zurück',{t:'prev'},'',!S.canPrev)+b(S.isDone?'Frage weiter →':'Frage überspringen →',{t:'next'},'',!S.canNext)+'</div>'}
- h+=`<div class="row"><button data-edit class="${edit?'on':''}">${edit?'Punkte-Korrektur schließen':'Punkte von Hand ändern'}</button></div><div class="row">${b(S.music?'🔇 Musik stoppen':'🎵 Musik starten',{t:'music'})}</div>`;
+  h+='</div><h2>Falls etwas schiefging</h2><div class="row">'+b('↶ Letzte Aktion rückgängig',{t:'undo'})+'</div><div class="row">'+b('← Frage zurück',{t:'prev'},'',!S.canPrev)+b(S.isDone?'Frage weiter →':'Frage überspringen →',{t:'next'},'',!S.canNext)+'</div><h2>Zu Runde springen</h2><div class="row">'+[1,2,3,4,5].map(n=>b(String(n),{t:'jump',r:n-1},n===S.round?'on':'')).join('')+'</div>'}
+ h+=`<div class="row"><button data-edit class="${edit?'on':''}">${edit?'Punkte-Korrektur schließen':'Punkte von Hand ändern'}</button></div><h2>Musik</h2><div class="row">${b('⏮ Zurück',{t:'skip',d:-1})}${b(S.music?'⏹ Stop':S.paused?'▶ Weiter':'▶ Start',{t:'music'})}${b('⏭ Nächstes',{t:'skip',d:1})}</div><div class="row">${b('↺ Alle Lieder von vorne',{t:'restart'})}</div>`;
  $('scores').innerHTML=S.teams.map((t,i)=>`<b style="--c:${C[i]}">${tokHtml(t,i)}<span>${esc(t.n)}</span>${t.p}</b>`).join('');
  $('app').innerHTML=h}
 $('app').addEventListener('focusout',()=>setTimeout(()=>{const j=JSON.stringify(S);if(j!==old&&!document.activeElement.dataset.d){old=j;draw()}},300));
@@ -116,6 +116,7 @@ $('app').onclick=e=>{const x=e.target.closest('button');if(!x)return;$('msg').te
  if(x.hasAttribute('data-all')){document.activeElement.blur();flush();return}
  if(x.dataset.send){const id=x.dataset.from,v=draft[id];if(v!==undefined){send({t:'set',i:+x.dataset.send,v})}document.activeElement.blur();return}
  const c=JSON.parse(x.dataset.c);if(c.t==='undo')draft={};if(c.t==='btn'&&S.key==='r2'&&!S.done)flush();
+ if(c.t==='jump'&&!confirm('Wirklich zum Anfang von Runde '+(c.r+1)+' springen? Die Punkte bleiben.'))return;
  if(c.t==='next'&&!S.isDone&&!confirm('Wirklich zur nächsten Frage springen?'))return;send(c)};
 async function start(){
  const{data:{session}}=await cl.auth.getSession();$('login').hidden=!!session;
