@@ -1,5 +1,5 @@
 // Offline-Kopie: erst Netz, sonst Cache. Jede Datei wird unter ihrer eigenen Adresse gespeichert.
-const C='quiz-v7',FILES=['./','index.html','fernbedienung.html','host.js','quiz-vorlage.xlsx',
+const C='quiz-v8',FILES=['./','index.html','fernbedienung.html','host.js','quiz-vorlage.xlsx',
 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>Promise.allSettled(FILES.map(f=>c.add(f)))).then(()=>skipWaiting())));
