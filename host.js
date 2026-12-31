@@ -44,15 +44,18 @@ function run(c){
  remoteSeenAt=Date.now();if(typeof updateEmergencyNav==='function')updateEmergencyNav();
  if(c.t==='hello')return send(true);
  const sameGame=c.game===game;
+ const sameQuestion=c.qid===qid();
+ const isJump=c.t==='jump'&&Number.isInteger(c.r)&&c.r>=0&&c.r<5;
+ const canNavigate=sameGame&&(c.k===sig()||(['next','prev','undo'].includes(c.t)&&sameQuestion));
  if(c.t==='music')toggleMusic();
  else if(c.t==='skip')skipMusic(c.d);
  else if(c.t==='restart')restartMusic();
  else if(c.t==='score')adjust(c.i,c.d);
  else if(view!=='game'||document.querySelector('dialog[open]'))return send(true);
  else if(c.t==='set'){if(c.qid===qid())set(c.i,c.v)}
- else if(sameGame&&(c.k===sig()||(['next','prev','undo'].includes(c.t)&&c.qid===qid())||c.t==='jump')&&!busy){busy=true;setTimeout(()=>busy=false,600);
+ else if((canNavigate||(isJump&&(sameGame||sameQuestion)))&&!busy){busy=true;setTimeout(()=>busy=false,600);
   if(c.t==='btn')($('intro')?$('intro').querySelector('button'):$('questionActions').querySelectorAll('button')[c.i])?.click();
-  else if(c.t==='jump'&&Number.isInteger(c.r)&&c.r>=0&&c.r<5)jumpToRound(c.r);
+  else if(isJump)jumpToRound(c.r);
   else if(!$('intro')){if(c.t==='next')nextQuestion();if(c.t==='prev')prevQuestion();if(c.t==='undo')document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}))}}
  send(true)}
 const toast=window.showToast;window.showToast=m=>{toast(m);if(ok)ch.send({type:'broadcast',event:'toast',payload:{m}})};
