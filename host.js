@@ -9,7 +9,7 @@ function base(){const n=(currentQuestion.items||[]).length;return r4Base.length=
 // Ändert sich bei jedem neuen Spiel, damit die Fernbedienung alte Eingaben verwirft.
 let game=Date.now();wrap('startNewGame',o=>{game=Date.now();o()});
 function state(){
- const s={view,game,k:sig(),qid:qid(),teams:teams.map(t=>({n:t.name,p:pt(t.score)})),buttons:[],music:playing};
+ const s={view,game,k:sig(),qid:qid(),teams:teams.map((t,i)=>({n:t.name,p:pt(t.score),tok:typeof teamTokenId==='function'?teamTokenId(t,i):''})),buttons:[],music:playing};
  if(!s.qid)return s;
  const q=currentQuestion,key=keyNow(),intro=$('intro');
  Object.assign(s,{key,round:roundIndex+1,no:questionIndex+1,of:currentList().length,q:$('questionText').textContent,letters:!!r1CorrectLetter()});
