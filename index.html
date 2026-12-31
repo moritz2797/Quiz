@@ -295,7 +295,7 @@ function renderR1(){const options=r1Options(),correct=r1CorrectLetter();$('quest
  next()}
 function evaluateR1(){if(r1Evaluated)return;const correct=r1CorrectLetter();if(correct)r1Correct=r1Answers.map(a=>!!a&&r1AnswerLetter(a)===correct);r1Correct.forEach((yes,i)=>{if(yes)teams[i].score+=1});r1Evaluated=true;renderGame();beep(820,.14);saveNow()}
 function renderR2(){$('questionActions').innerHTML='';shown=r2Evaluated;const u=currentQuestion.unit?' '+currentQuestion.unit:'';
- const inputCards=`<div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4>${r2Evaluated?`<div class="muted">${r2Estimates[i]==='keine'?'Keine Abgabe':esc(r2Estimates[i])||'Keine Abgabe'}</div>`:`<input class="guess-input" inputmode="decimal" autocomplete="off" placeholder="Schätzwert" value="${esc(r2Estimates[i]==='keine'?'':r2Estimates[i])}" oninput="r2Estimates[${i}]=this.value;saveSoon()"><button class="secondary small" style="width:100%;margin-top:8px" ${r2Estimates[i]==='keine'?'disabled':''} onclick="r2Estimates[${i}]='keine';renderGame();saveNow()">Keine Abgabe</button>`}<div class="tvstat">${r2Estimates[i]==='keine'?'Keine Abgabe':r2Estimates[i]?esc(r2Estimates[i]):'Überlegt noch'}</div></div>`).join('')}</div>`;
+ const inputCards=`<div class="team-answer-grid">${teams.map((t,i)=>`<div class="team-answer-card"><h4>${esc(t.name)}</h4>${r2Evaluated?`<div class="muted">${r2Estimates[i]==='keine'?'Keine Abgabe':esc(r2Estimates[i])||'Keine Abgabe'}</div>`:`<input class="guess-input" inputmode="decimal" autocomplete="off" placeholder="Schätzwert" value="${esc(r2Estimates[i]==='keine'?'':r2Estimates[i])}" oninput="r2Estimates[${i}]=this.value;saveSoon()"><button class="secondary small no-guess" style="width:100%;margin-top:8px" ${r2Estimates[i]==='keine'?'disabled':''} onclick="r2Estimates[${i}]='keine';renderGame();saveNow()">Keine Abgabe</button><div class="tvstat">${r2Estimates[i]==='keine'?'Keine Abgabe':r2Estimates[i]?esc(r2Estimates[i]):'Überlegt noch'}</div>`}</div>`).join('')}</div>`;
  $('roundInteraction').innerHTML=`<div class="hint">Schätzwerte am Handy eintragen. Teams ohne Abgabe erhalten 0 Punkte.</div>`+inputCards;
  if(r2Evaluated){showSolution(`Richtige Lösung: ${fmt(currentQuestion.answerValue)}${u}`,currentQuestion.explanation);$('feedback').innerHTML+=renderEstimateResults();addAction('Nächste Frage',nextQuestion)}else{
   addAction('Auswerten',evaluateR2)}}
@@ -572,9 +572,16 @@ async function importQ(e){const f=e.target.files[0];e.target.value='';if(!f)retu
 for(const n of ['r5Confirm','r5Reveal','r5Pay','r5Tie','evaluateR1','evaluateR2','evaluateR4'])wrap(n,o=>{o();if(n!=='evaluateR2'||r2Evaluated)setTimeout(()=>beep(1100,.25),180)});
 function fireworks(){const c=document.createElement('canvas');c.id='fw';c.width=innerWidth;c.height=innerHeight;document.body.append(c);const x=c.getContext('2d');let p=[],n=0;const run=()=>{x.clearRect(0,0,c.width,c.height);if(n%30===0&&n<420){const cx=Math.random()*c.width,cy=Math.random()*c.height*.6,col=`hsl(${Math.random()*360} 95% 65%)`;for(let i=0;i<70;i++){const w=Math.random()*6.3,v=1+Math.random()*5;p.push({x:cx,y:cy,a:Math.cos(w)*v,b:Math.sin(w)*v,l:70,col})}}for(const q of p){q.x+=q.a;q.y+=q.b;q.b+=.05;q.l--;x.globalAlpha=Math.max(0,q.l/70);x.fillStyle=q.col;x.fillRect(q.x,q.y,4,4)}p=p.filter(q=>q.l>0);if(++n<500)requestAnimationFrame(run);else c.remove()};run()}
 wrap('finishShow',o=>{o();const s=[...teams].sort((a,b)=>b.score-a.score),rank=t=>s.findIndex(y=>y.score===t.score)+1,places=s.length>2?[1,0,2]:[1,0];$('finalRanking').insertAdjacentHTML('afterbegin','<div class="podium">'+places.map(i=>`<div style="height:${[220,170,130][rank(s[i])-1]||110}px"><span>${rank(s[i])}. ${esc(s[i].name)}</span><span>${pt(s[i].score)}</span></div>`).join('')+'</div>');fireworks();[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3),i*220))});
-function fit(){const w=document.querySelector('.wrap'),on=view==='game';document.body.classList.toggle('tv',on);w.style.zoom=1;w.style.maxWidth=on?'none':'';if(on&&innerWidth>900)w.style.zoom=Math.max(.35,Math.min(1.4,innerHeight/w.offsetHeight))}
+// Größter Zoom, bei dem der Inhalt noch passt. Gemessen wird nach jedem Schritt, weil sich beim Zoomen der Umbruch ändert.
+function zoomToFit(el,max,fits){el.style.zoom=max;if(fits())return;let lo=.2,hi=max;for(let i=0;i<8;i++){const z=(lo+hi)/2;el.style.zoom=z;if(fits())lo=z;else hi=z}el.style.zoom=lo}
+function fit(){const w=document.querySelector('.wrap'),on=view==='game',show=view!=='setup'&&innerWidth>600;document.body.classList.toggle('tv',on);w.style.zoom=1;w.style.removeProperty('--fs');w.style.maxWidth=on?'none':'';
+ const intro=$('intro');if(intro){intro.style.zoom=1;if(innerWidth>600)zoomToFit(intro,1,()=>intro.scrollHeight<=intro.clientHeight+1)}
+ if(!show)return;const fits=()=>w.getBoundingClientRect().height<=innerHeight+1;
+ // Erst Texte und Bilder verkleinern, erst danach die ganze Seite.
+ for(let fs=95;fs>=60&&!fits();fs-=5)w.style.setProperty('--fs',fs/100);
+ zoomToFit(w,on?1.4:1,fits)}
 let ft;const refit=()=>{clearTimeout(ft);ft=setTimeout(fit,80)};
-new MutationObserver(refit).observe(document.querySelector('.wrap'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});addEventListener('resize',refit);document.addEventListener('load',refit,true);
+new MutationObserver(refit).observe(document.querySelector('.wrap'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});new MutationObserver(refit).observe(document.body,{childList:true});addEventListener('resize',refit);document.addEventListener('load',refit,true);
 renderEditor();
 </script>
 <style>
@@ -871,7 +878,7 @@ async function importExcel(e){const file=e.target.files[0];e.target.value='';if(
 <script src="host.js"></script>
 <style>
 .tvstat{display:none;font-size:24px;font-weight:900}
-body.tv:not(.ctrl) :is(.top,#questionActions,#questionPanel~*,.fix,.hint,.r1-team-picker,.team-answer,.answer-check,.answer-team-button:not(.awarded),.sort-controls,.r5 button,.r5 input){display:none!important}
+body.tv:not(.ctrl) :is(.top,#questionActions,#questionPanel~*,.fix,.hint,.r1-team-picker,.team-answer,.guess-input,.no-guess,.answer-check,.answer-team-button:not(.awarded),.sort-controls,.r5 button,.r5 input){display:none!important}
 body.tv:not(.ctrl) .tvstat{display:block}
 body.tv:not(.ctrl) :is(.r1-option,.sortable-item){pointer-events:none;opacity:1}
 body.tv:not(.ctrl) #intro button{display:inline-block}
@@ -1026,6 +1033,19 @@ body.tv .score span{text-shadow:0 0 28px var(--tc)}
 dialog::backdrop{background:#02030acc}
 .foot{color:#777d9f;letter-spacing:.14em}
 @media(max-width:600px){.pages{border-radius:28px}#setupView .hero{padding:30px 22px}.round-row{padding:14px;gap:12px}}
+
+/* Alles auf einen Bildschirm: fit() senkt --fs, wenn Texte zu lang sind. */
+body.tv .question{font-size:calc(58px*var(--fs,1))}
+body.tv .stage:has(.media) .question{font-size:calc(46px*var(--fs,1))}
+body.tv .r1-option{font-size:calc(34px*var(--fs,1));min-height:calc(104px*var(--fs,1));padding-block:calc(20px*var(--fs,1))}
+body.tv .stage:has(.media) .r1-option{font-size:calc(30px*var(--fs,1));min-height:calc(84px*var(--fs,1));padding-block:calc(16px*var(--fs,1))}
+body.tv .opts div{font-size:calc(24px*var(--fs,1));padding-block:calc(14px*var(--fs,1))}
+body.tv .sort-text{font-size:calc(21px*var(--fs,1))}
+body.tv .reveal{font-size:calc(28px*var(--fs,1))}body.tv .reveal h3{font-size:calc(40px*var(--fs,1))}
+body.tv .rank{font-size:calc(30px*var(--fs,1));padding-block:calc(10px*var(--fs,1))}
+body.tv .media{min-height:0;height:calc(min(42vh,420px)*var(--fs,1))}
+body.tv .stage:has(.media) .media{height:auto;min-height:calc(min(54vh,600px)*var(--fs,1));max-height:calc(74vh*var(--fs,1))}
+body.tv .stage:has(.media):has(.sorting-board) .media{min-height:0;height:calc(min(32vh,340px)*var(--fs,1))}
 </style>
 <script>
 // Dezentes Feuerwerk hinter der Oberfläche. Während der Fragen bleibt der Himmel ruhig.
