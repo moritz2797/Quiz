@@ -63,11 +63,12 @@ function entry(i){
 // Verwirft Eingaben, die durch Spiel-/Fragenwechsel oder Änderungen am Laptop veraltet sind.
 function dropStale(a,z){if(!a)return;if(z.view!=='game'||a.game!==z.game||a.qid!==z.qid||a.phase!==z.phase){draft={};return}
  (z.val||[]).forEach((v,i)=>{if(JSON.stringify(v)!==JSON.stringify(a.val?.[i]))delete draft[z.qid+z.key+(z.phase||'')+i]})}
-const isIntro=()=>S.buttons[0]==="Los geht's";
+const isPause=()=>!!S.buttons[0]?.startsWith('Weiter zur Runde');
+const isIntro=()=>S.buttons[0]==="Los geht's"||isPause();
 // Kurze Anleitung zur aktuellen Spielphase, ein Schritt je Eintrag.
 function steps(){
  const main=S.buttons[0],then=main?`Tippe unten auf „${main}“.`:'';
- if(isIntro())return ['Die Runde wird am Bildschirm vorgestellt.',then];
+ if(isIntro())return [isPause()?'Am Bildschirm läuft die Pausenfolie.':'Die Runde wird am Bildschirm vorgestellt.',then];
  if(S.key==='r5'){
   if(S.phase==='bet')return ['Gib bei jedem Team den Einsatz ein und tippe „OK“.',then];
   if(S.phase==='open')return ['Alle sehen jetzt die Einsätze.',then];
